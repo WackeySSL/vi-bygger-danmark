@@ -44,6 +44,8 @@ python data/byg.py <by>
 
 For Horsens henter scriptet omkring 65 MB. Hent ikke den samme by igen og igen: OpenStreetMaps server drives af frivillige.
 
+Målte huse ligger i `data/huse/`. Er et tag forkert, kan du rette det dér. [DATA.md](DATA.md) forklarer, hvad tallene betyder.
+
 Kendte bygninger kan rettes under `huse` i byens fil: højde, tag og farver. `Fængslet` i Horsens er et eksempel.
 
 ## Det går ikke

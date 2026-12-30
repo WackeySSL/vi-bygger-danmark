@@ -19,6 +19,9 @@ Læs [CONTRIBUTING.md](CONTRIBUTING.md). Man behøver ikke kunne programmere: ko
 - [x] Horsens: 17 × 14 km med Torvet i midten, søgning, gåtur og kørsel
 - [x] Mål og tegn: afstand, areal, væg til væg, streger, flader, kasser og tekst. Det gemmes i browseren og kan gemmes som fil
 - [x] Link fra et sted på kortet til OpenStreetMap, så man kan rette eller tilføje noget
+- [x] Stensballe: tagform, højde, farver og solceller målt på skråfotos for hvert hus. Se [listen med alle veje og husnumre](data/huse/stensballe.md)
+- [x] Stensballe: terræn, græs, veje, fortove, stier, baner, træer og hække målt på luftfoto. Stensballeskolen og Stensballehallen er bygget i hånden efter billederne
+- [ ] Resten af Horsens målt på samme måde
 - [ ] Skel: siden kan vise dem, men dataene mangler (se [DATA.md](DATA.md))
 - [x] Et script, der henter og bygger en anden by (se [CONTRIBUTING.md](CONTRIBUTING.md))
 - [ ] Siden er stadig skrevet til Horsens: titlen og stedet, man starter
@@ -30,10 +33,11 @@ Læs [CONTRIBUTING.md](CONTRIBUTING.md). Man behøver ikke kunne programmere: ko
 ## Mapperne
 - `side/` er hele siden: rene webfiler uden byggetrin
   - `app.js`: kort, gang, kørsel, kameraer, søgning og styring
-  - `by.js`: jord, veje, huse, træer, vand, himmel og lys
+  - `by.js`: jord, veje, huse, vand, himmel og lys
+  - `planter.js`: træer, buske og hække
   - `vaerktoej.js`: mål, tegn og skel
   - `bil.js`: bilernes form og fysik. `folk.js`: mennesker. `lyd.js`: lyd
-  - `horsens.json`: byen, lavet af `data/byg.py`
+  - `horsens.json`: byen, lavet af `data/byg.py`. `jord/`: jordens farver, hvor de er målt
   - `three.js`: tegnebiblioteket three.js r187
 - `data/byer/` beskriver byerne: midte, størrelse og særlige huse
 - `data/hent.py` henter rådata til en by, og `data/byg.py` laver byen ud fra dem. Rådata ligger i `data/raa/` og er ikke med i projektet

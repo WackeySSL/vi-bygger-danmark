@@ -6,5 +6,8 @@
   "bykerne": {"radius": 620, "felt": [-1100, -420, 700, 420]},
   "vandstand": {"Nørrestrand": -0.38},
   "huse": {"Fængslet": {"stil": 1, "mur_hoejde": 12.5, "tag_hoejde": 4, "tag": 1, "mur": 1, "tagfarve": 1}},
+  "maalte_huse": ["stensballe"],
+  "maalt_jord": ["stensballe"],
+  "fint_terraen": [[2500, -500, 5500, 2500]],
   "skjul_navne": ["Hjælpemiddel", "Pantstation", "Bastian", "MIDTEN", "Kulla", "Skandinavia"]
 }

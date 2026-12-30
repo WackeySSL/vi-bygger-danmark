@@ -50,6 +50,24 @@ def terraen():
     xs=np.arange(-HX-600,HX+601,6.25); ys=np.arange(-HY-600,HY+601,6.25); I,J=np.meshgrid(px(LO0+xs/KX)-x0*512-.5,py(LA0+ys/KY)-y0*512-.5); G=map_coordinates(A,[J,I],order=1)
     np.savez_compressed(UD+'terraen.npz',G=np.round(G,2),x0=xs[0],y0=ys[0],st=6.25); sig('terræn',(x1-x0+1)*(y1-y0+1),'fliser, fra',round(float(G.min()),1),'til',round(float(G.max()),1),'m')
 
+# ---------- fint terræn: ét punkt pr. meter i de områder, der er målt efter foto ----------
+def fint():
+    omr=C.get('fint_terraen')
+    if not omr or not ny('fint.npz'): return
+    from scipy.ndimage import map_coordinates
+    z=16; n=2**z*512; px=lambda x:(LO0+np.asarray(x)/KX+180)/360*n; py=lambda y:(1-np.arcsinh(np.tan(np.radians(LA0+np.asarray(y)/KY)))/np.pi)/2*n; ud={}
+    def g(t):
+        for i in range(4):
+            try: b=urllib.request.urlopen(urllib.request.Request(f'https://tiles.mapterhorn.com/{z}/{t[0]}/{t[1]}.webp',headers=UA),timeout=30).read(); hentet[0]+=len(b); return t,np.array(Image.open(io.BytesIO(b)).convert('RGB')).astype(np.float32)
+            except Exception as ex: fejl=ex; time.sleep(1+i)
+        raise SystemExit(f'Kunne ikke hente fint terræn {t}: {fejl}')
+    for k,(x0,y0,x1,y1) in enumerate(omr):
+        a,b,c,d=int(px(x0-20))//512,int(px(x1+20))//512,int(py(y1+20))//512,int(py(y0-20))//512; A=np.zeros(((d-c+1)*512,(b-a+1)*512),np.float32)
+        with ThreadPoolExecutor(6) as ex:
+            for (x,y),q in ex.map(g,[(x,y) for x in range(a,b+1) for y in range(c,d+1)]): A[(y-c)*512:(y-c+1)*512,(x-a)*512:(x-a+1)*512]=q[...,0]*256+q[...,1]+q[...,2]/256-32768
+        I,J=np.meshgrid(px(np.arange(x0,x1+.5))-a*512-.5,py(np.arange(y0,y1+.5))-c*512-.5); ud[f'G{k}']=map_coordinates(A,[J,I],order=1).astype(np.float32)
+    np.savez_compressed(UD+'fint.npz',**ud); sig('fint terræn',[v.shape for v in ud.values()])
+
 # ---------- trækroner: filen har én stribe pr. række (0,67 m), så vi nøjes med hver fjerde ----------
 VAERT='dataforgood-fb-data.s3.amazonaws.com'; STI='/forests/v1/alsgedi_global_v6_float/chm/'; N=65536; SPRING=4
 class Linje: # én forbindelse, der genbruges
@@ -90,6 +108,6 @@ def kroner():
     np.savez_compressed(UD+'kroner.npz',A=A,x0=X0,y0=Y0,spring=SPRING); sig('trækroner',A.shape,'træer på',round(float((A>2).mean()*100),1),'% af arealet')
 
 if __name__=='__main__':
-    with ThreadPoolExecutor(3) as ex:
-        for f in [ex.submit(g) for g in(kort,terraen,kroner)]: f.result()
+    with ThreadPoolExecutor(4) as ex:
+        for f in [ex.submit(g) for g in(kort,terraen,fint,kroner)]: f.result()
     sig('Færdig. Hentet',round(hentet[0]/1e6,1),'MB til',os.path.relpath(UD))
