@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Vi bygger Danmark: Horsens i 3D</title>
+<meta name="claude:search" content="Et kort over Horsens i 3D i browseren. Man ser byen fra luften, søger efter veje og steder, går en tur i gaderne og kører rundt i en sportsvogn. Man kan også måle afstande og arealer, tegne på kortet og hoppe til OpenStreetMap for at rette noget. Virker med tastatur, mus og på telefon.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Horsens i 3D: se byen fra luften, gå en tur i gaderne eller kør en tur.">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body class="kort">
+<canvas id="lærred" aria-label="Horsens i 3D"></canvas>
+<div id="navne" aria-hidden="true"></div>
+<div id="start"><h1>Vi bygger Danmark</h1><p id="besked">Henter Horsens</p><div id="linje"><i></i></div></div>
+
+<div id="top">
+  <div id="soeg"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="felt" type="search" placeholder="Søg efter vej eller sted" autocomplete="off" spellcheck="false" aria-label="Søg efter vej eller sted"><ul id="fund" hidden></ul></div>
+</div>
+<nav id="side">
+  <button id="kompas" title="Vend mod nord" aria-label="Vend mod nord"><svg viewBox="0 0 40 40"><path class="n" d="M20 5 26 20H14z"/><path class="s" d="M20 35 14 20h12z"/></svg></button>
+  <button id="ind" class="kun-kort" title="Zoom ind" aria-label="Zoom ind"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="ud" class="kun-kort" title="Zoom ud" aria-label="Zoom ud"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="vaerkknap" class="kun-kort" title="Mål og tegn" aria-label="Mål og tegn" aria-expanded="false" aria-controls="vaerk"><svg viewBox="0 0 24 24"><path d="M4 15 15 4l5 5L9 20zM8 11l2 2M11 8l2 2M14 5l2 2"/></svg></button>
+  <button id="tid" title="Skift mellem morgen, dag, aften og nat" aria-label="Skift tid på dagen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg></button>
+  <button id="kamera" class="kun-tur" title="Skift kamera (C)" aria-label="Skift kamera"><svg viewBox="0 0 24 24"><path d="M3.500 8h4l1.500-2.500h6L16.500 8h4v11h-17z"/><circle cx="12" cy="13" r="3.400"/></svg></button>
+  <button id="farve" class="kun-bil" title="Skift farve" aria-label="Skift farve"><i></i></button>
+  <button id="lydknap" title="Lyd til og fra" aria-label="Lyd til og fra"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="b" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+  <button id="om" title="Om kortet" aria-label="Om kortet"><svg viewBox="0 0 24 24"><path d="M12 11v6"/><circle cx="12" cy="7.500" r=".6"/></svg></button>
+</nav>
+<div id="valg" role="group" aria-label="Vælg visning"><button data-t="kort">Kort</button><button data-t="gaa">Gå</button><button data-t="koer">Kør</button></div>
+<div id="skilt" hidden></div>
+<button id="lille" hidden title="Tilbage til kortet (M)" aria-label="Tilbage til kortet"><canvas></canvas></button>
+<div id="fart" hidden><b>0</b><span>km/t</span><i id="gear">1</i><svg viewBox="0 0 120 120"><path class="u" d="M24 96A50 50 0 1 1 96 96"/><path class="o" d="M24 96A50 50 0 1 1 96 96" pathLength="100"/></svg></div>
+<div id="hjaelp" hidden></div>
+<div id="punkt" hidden><strong></strong><div><button data-t="gaa">Gå herfra</button><button data-t="koer">Kør herfra</button></div><a target="_blank" rel="noopener"></a></div>
+<div id="skelnumre" aria-hidden="true"></div><div id="maerker" aria-hidden="true"></div><i id="sigte" hidden></i>
+<section id="vaerk" class="kun-kort" aria-label="Mål og tegn" hidden>
+  <header><h2>Mål og tegn</h2><button id="v-luk" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <label id="v-skelrk"><input id="v-skel" type="checkbox"> Vis skel <small>Vejledende</small></label>
+  <div id="v-vaelg"></div>
+  <div id="v-farver" role="group" aria-label="Farve"></div>
+  <div id="v-igang" hidden><p id="v-status" aria-live="polite"></p><div><button id="v-faerdig">Færdig</button><button id="v-tilbage">Fortryd punkt</button><button id="v-annuller">Stop</button></div></div>
+  <div id="v-mine"><p id="v-antal"></p><ul id="v-liste"></ul>
+  <div id="v-filer"><button id="v-fortryd">Fortryd</button><button id="v-gem">Gem som fil</button><button id="v-hent">Hent fil</button><input id="v-fil" type="file" accept=".geojson,.json" hidden></div>
+  <p class="lille">Det gemmes kun i denne browser. Mål er vejledende: et hus kan stå op til ca. en meter forkert.</p></div>
+</section>
+<div id="styr" hidden><div id="pind"><i></i></div><div id="pedaler"><button id="p-e">Stig ud</button><button id="p-hb">Håndbremse</button><button id="p-br">Brems</button><button id="p-gas">Gas</button></div></div>
+<div id="ekstra"></div>
+<dialog id="boks"><h2>Om kortet</h2><p>Vi bygger Danmark er et hobbyprojekt, hvor Danmark bliver bygget i 3D. Den første by er Horsens, og man kan gå og køre rundt i den. Veje, huse og søer står, hvor de står i virkeligheden. Husenes højde, farver og vinduer er skønnet, så de ligner ikke nødvendigvis de rigtige.</p><p>Kortdata: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMaps bidragydere</a> (ODbL). Terræn: Danmarks Højdemodel, Klimadatastyrelsen, via Mapterhorn. Træer: Meta og World Resources Institute (CC BY 4.0).</p><p>Alle kan hjælpe med at bygge. Tryk på et hus eller et sted på kortet, og ret eller tilføj det i OpenStreetMap. Rettelsen kommer med, næste gang byen bliver bygget. Projektet er åbent og ligger på <a href="https://github.com/WackeySSL/vi-bygger-danmark" target="_blank" rel="noopener">GitHub</a>.</p><button id="luk">Luk</button></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

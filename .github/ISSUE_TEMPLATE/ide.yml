@@ -1,0 +1,12 @@
+name: Idé eller ny by
+description: Forslag til noget nyt
+body:
+  - type: textarea
+    id: ide
+    attributes: {label: "Hvad kunne du tænke dig?"}
+    validations: {required: true}
+  - type: checkboxes
+    id: med
+    attributes:
+      label: Vil du selv være med?
+      options: [{label: "Ja, jeg vil gerne hjælpe"}]

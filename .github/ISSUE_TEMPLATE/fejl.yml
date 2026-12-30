@@ -1,0 +1,13 @@
+name: Noget er forkert
+description: En fejl på kortet eller på siden
+body:
+  - type: input
+    id: sted
+    attributes: {label: "Hvor er det?", placeholder: Vej eller sted}
+  - type: textarea
+    id: hvad
+    attributes: {label: "Hvad er forkert?", description: Sæt gerne et billede ind}
+    validations: {required: true}
+  - type: input
+    id: enhed
+    attributes: {label: "Telefon eller computer, og hvilken browser?"}

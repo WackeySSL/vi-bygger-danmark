@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;overflow:hidden}canvas{display:block}</style><script type=module>
+import * as T from '../side/three.js'; import {lavHimmel} from '../side/by.js'; import {lavBil, lygter} from '../side/bil.js'; try {
+const r = new T.WebGLRenderer({antialias: true}); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = T.ACESFilmicToneMapping; document.body.append(r.domElement); const s = new T.Scene(), k = new T.PerspectiveCamera(32, innerWidth / innerHeight, .1, 5000), him = lavHimmel(s, r, {value: 0}); him.sæt(15); const gl = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({color: 0x6a6c70, roughness: .95})); gl.receiveShadow = true; s.add(gl); let b;
+window.skud = (navn, farve, x, y, z, t = 15, my = .6) => { if (b) s.remove(b); b = lavBil(navn, farve); s.add(b); him.sæt(t); lygter(him.nat, 0); k.position.set(x, y, z); k.lookAt(0, my, 0); him.følg(new T.Vector3(), 6, k); r.render(s, k); return r.info.render.triangles; }; window.klar = 1; } catch (e) { window.fejl = e.stack; console.error(e.stack); }
+</script>

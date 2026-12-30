@@ -1,0 +1,10 @@
+{
+  "navn": "Horsens",
+  "midte": [55.8622, 9.8480],
+  "midte_er": "Torvet",
+  "halv": [8500, 7000],
+  "bykerne": {"radius": 620, "felt": [-1100, -420, 700, 420]},
+  "vandstand": {"Nørrestrand": -0.38},
+  "huse": {"Fængslet": {"stil": 1, "mur_hoejde": 12.5, "tag_hoejde": 4, "tag": 1, "mur": 1, "tagfarve": 1}},
+  "skjul_navne": ["Hjælpemiddel", "Pantstation", "Bastian", "MIDTEN", "Kulla", "Skandinavia"]
+}
