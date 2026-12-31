@@ -3,10 +3,12 @@
 Alle er velkomne, uanset om du kan programmere.
 
 ## Uden kode: ret kortet
-Tryk på et hus eller et sted på kortet, og vælg **Ret huset i OpenStreetMap** eller **Mangler der noget her? Tilføj det**. Så åbner du det samme sted i [OpenStreetMap](https://www.openstreetmap.org), som kortet bygges af, og som alle må rette i. Du skal have en gratis konto dér. Rettelser dér kommer med, næste gang byen bliver bygget. Især det her kan ses:
+Tryk på et hus eller et sted på kortet, og vælg **Ret huset i OpenStreetMap** eller **Mangler der noget her? Tilføj det**. Så åbner du det samme sted i [OpenStreetMap](https://www.openstreetmap.org), som kortet får navne, veje og områder fra, og som alle må rette i. Du skal have en gratis konto dér. Rettelser dér kommer med, næste gang byen bliver bygget. Især det her kan ses:
 - **Etager** (`building:levels`): så får huset den rigtige højde i stedet for et skøn
 - **Bygningens type** (`building`), fx rækkehus, kirke eller skole
-- **Manglende huse, stier, søer og navne**
+- **Manglende stier, søer og navne**
+
+Husenes omrids kommer fra staten (GeoDanmark). Mangler der et hus, så skriv det som en fejl.
 
 Ret kun det, du selv ved eller har set. Skriv ikke af fra andre kort.
 
@@ -24,6 +26,9 @@ Det holder vi fast i:
 - Det skal også kunne køre på en telefon
 - Tekst på siden er på dansk og i almindelige ord
 - Brug ikke æ, ø og å i navne inde i GLSL-kode. Det giver fejl
+
+## Byg et felt
+Et område er delt i felter på 250 gange 250 meter. Ét felt er én opgave, og du kan bruge din egen AI til at læse husene. Følg [data/OPSKRIFT.md](data/OPSKRIFT.md).
 
 ## Byg en ny by
 1. Lav `data/byer/<by>.json`. Brug `horsens.json` som forbillede. Det eneste, der skal være med, er:
@@ -44,6 +49,8 @@ python data/byg.py <by>
 
 For Horsens henter scriptet omkring 65 MB. Hent ikke den samme by igen og igen: OpenStreetMaps server drives af frivillige.
 
+I Danmark kan husene stå på statens opmålte omrids. Det kræver en gratis nøgle, se [DATA.md](DATA.md). Uden nøglen bruges omridsene fra OpenStreetMap.
+
 Målte huse ligger i `data/huse/`. Er et tag forkert, kan du rette det dér. [DATA.md](DATA.md) forklarer, hvad tallene betyder.
 
 Kendte bygninger kan rettes under `huse` i byens fil: højde, tag og farver. `Fængslet` i Horsens er et eksempel.
@@ -51,7 +58,7 @@ Kendte bygninger kan rettes under `huse` i byens fil: højde, tag og farver. `F�
 ## Det går ikke
 - Private oplysninger: hvem der bor hvor, nummerplader, alarmer, kameraer eller indretning af folks hjem
 - Rigtige firmaers logoer og bilmærkers navne eller kendetegn
-- Data fra kort, der ikke er frie (se [DATA.md](DATA.md))
+- Data fra kort, der ikke er frie. Det gælder også Google Maps og Street View (se [DATA.md](DATA.md))
 
 ## Omgangstone
 Vær venlig, og gå efter sagen og ikke personen. Den, der chikanerer andre, bliver lukket ude.

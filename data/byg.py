@@ -7,8 +7,8 @@ from shapely.geometry import Polygon,LineString,Point,box
 from shapely.ops import polygonize,unary_union
 from PIL import Image,ImageDraw
 from shapely import make_valid,affinity,STRtree,contains_xy
-from scipy.ndimage import map_coordinates,gaussian_filter,maximum_filter
-HER=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HER); import vejflader; BY=sys.argv[1] if len(sys.argv)>1 else 'horsens'; CF=json.load(open(f'{HER}/byer/{BY}.json',encoding='utf8')); RAA=f'{HER}/raa/{BY}/'; UD=f'{HER}/../side/{BY}.json'; T0=time.time(); P0=lambda *a:print(f'{time.time()-T0:5.1f}s',*a,flush=True)
+from scipy.ndimage import map_coordinates,gaussian_filter,maximum_filter,label
+HER=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HER); import vejflader,vejhoejde,former; BY=sys.argv[1] if len(sys.argv)>1 else 'horsens'; CF=json.load(open(f'{HER}/byer/{BY}.json',encoding='utf8')); RAA=f'{HER}/raa/{BY}/'; UD=f'{HER}/../side/{BY}.json'; T0=time.time(); P0=lambda *a:print(f'{time.time()-T0:5.1f}s',*a,flush=True)
 LA0,LO0=CF['midte']; HX,HY=CF['halv']; KX=111320*math.cos(math.radians(LA0))*1.0023; KY=111340; X0,X1,Y0,Y1=-HX,HX,-HY,HY; Q=min(5,int(65535/(2*max(HX,HY))*4)/4)   # meter fra byens midte, op til 5 enheder pr. meter
 if Q<3: sys.exit('Byen er for stor: højst 10 km til hver side')
 xy=lambda la,lo:((lo-LO0)*KX,(la-LA0)*KY); ll=lambda x,y:(LA0+y/KY,LO0+x/KX)
@@ -17,6 +17,7 @@ VIS=box(X0,Y0,X1,Y1); ud={}
 def pts(g): return [xy(q['lat'],q['lon']) for q in g if q]
 def ringe(ms): ls=[LineString(p) for p in (pts(m) for m in ms) if len(p)>1]; return list(polygonize(unary_union(ls))) if ls else []
 def flade(e):
+    if 'omrids' in e: return e['omrids']
     if e['type']=='relation':
         g=lambda inner:[m['geometry'] for m in e.get('members',[]) if (m.get('role')=='inner')==inner and 'geometry' in m]
         o=unary_union(ringe(g(False))); i=ringe(g(True)); return o.difference(unary_union(i)) if i else o
@@ -27,7 +28,28 @@ REL=laes('rel'); ALT=[e for e in laes('land') if e['type']=='way']+REL; L=[e for
 set_=set(); B=[]
 for e in [e for e in laes('byg') if e['type']=='way']+REL:
     if tag(e,'building') and (e['type'],e['id']) not in set_: set_.add((e['type'],e['id'])); B.append(e)
-P0('læst',len(L),len(V),len(B))
+# Statens opmålte omrids (GeoDanmark, hentet med hent_geo.py) er grundlaget for alle huse. Fra OpenStreetMap kommer kun brug, navn og antal etager.
+# Er omridsene ikke hentet, bruges OpenStreetMaps egne. De mangler tit garager og tilbygninger.
+OSMB=B; OT=OP=None
+def osm_tags(p):   # hvad OpenStreetMap ved om huset på stedet
+    o=[(p.intersection(OP[i]).area,i) for i in OT.query(p)]; a,i=max(o,default=(0,0)); return (i,OSMB[i]) if a>.3*p.area or a>4 and a>.5*OP[i].area else (None,None)
+if os.path.exists(RAA+'geo.json.gz') and (GD:=json.load(gzip.open(RAA+'geo.json.gz','rt',encoding='utf8')).get('bygning')):
+    OP=[f if f is not None else Point(0,0) for f in map(flade,B)]; OT=STRtree(OP); B=[]; stor={}
+    for r_ in GD:
+        p=Polygon(*(lambda q:(q[0],q[1:]))([list(zip(v[::2],v[1::2])) for v in r_])).buffer(0)
+        if p.area<5 or not VIS.contains(p): continue
+        i,o=osm_tags(p); e=dict(type='way',id=f'{p.centroid.x:.0f},{p.centroid.y:.0f}',omrids=p,tags=dict(o['tags']) if o else dict(building='yes')); B.append(e)
+        if i is not None and (i not in stor or p.area>stor[i]['omrids'].area): stor[i],e=e,stor.get(i)
+        if i is not None and e: e['tags'].pop('name',None); e['tags'].update(building='garage' if e['omrids'].area<90 else 'yes') if e['omrids'].area<90 or e['tags'].get('building') in('church','chapel') else None   # tårn og navn kun på den største del; små dele er garager og udhuse
+def uden_gaard(f):   # et hus med gårdhave deles i fløje, så gården bliver fri. f er drejet, så væggene følger x og y
+    h=max((q for q in f.interiors if Polygon(q).area>40),key=lambda q:Polygon(q).area,default=None)
+    if h is None: return [f]
+    x0,y0,x1,y1=h.bounds; a,b,c,d=f.bounds; ud=[]
+    for q in(box(a-1,b-1,x0,d+1),box(x1,b-1,c+1,d+1),box(x0,b-1,x1,(y0+y1)/2),box(x0,(y0+y1)/2,x1,d+1)): ud+=[k for g in dele(f.intersection(q)) if g.area>3 for k in uden_gaard(g)]
+    return ud
+for e in [e for e in B if 'omrids' in e and any(Polygon(q).area>40 for q in e['omrids'].interiors)]:
+    p=e['omrids']; v=former.retning(np.array(p.exterior.coords)); B.remove(e); B+=[dict(e,id=f"{e['id']},{k}",areal=p.area,omrids=affinity.rotate(q,v,origin=(0,0),use_radians=True)) for k,q in enumerate(uden_gaard(affinity.rotate(p,-v,origin=(0,0),use_radians=True)))]
+P0('læst',len(L),len(V),len(OSMB),'huse fra OpenStreetMap,',len(B),'omrids')
 
 # ---------- vand ----------
 TE=np.load(RAA+'terraen.npz'); T4=gaussian_filter(TE['G'].astype(np.float32),.9)
@@ -63,7 +85,7 @@ for p,lv in VP:
     if i1<=i0 or j1<=j0: continue
     ind=contains_xy(p,GX[s],GY[s]); G[s]=np.where(ind,np.minimum(G[s],lv-2.2),G[s])
 # fint terræn, hvor udearealerne er målt: fire gange tættere net uden bump fra husene
-FT=4; FIN=[]
+FT=4; FIN=[]; FG=[]; BROER=[]
 def uden_huse(A,x0,y0): # jævner jorden hen under husene
     im=Image.new('L',A.shape[::-1]); d=ImageDraw.Draw(im); w=box(x0,y0,x0+A.shape[1],y0+A.shape[0])
     for e in B:
@@ -76,16 +98,25 @@ def uden_huse(A,x0,y0): # jævner jorden hen under husene
         v=gaussian_filter((~m).astype(np.float32),s,truncate=2.5); q=gaussian_filter(np.where(m,0,A),s,truncate=2.5); k=r&(v>.12); U[k]=q[k]/v[k]; r&=~k
     return gaussian_filter(U,1.1)
 for k_,(a,b,c,d) in enumerate(CF.get('fint_terraen',[])):
-    A=uden_huse(np.load(RAA+'fint.npz')[f'G{k_}'],a,b); st=ST/FT; X,Y=np.meshgrid(np.arange(a,c+.01,st),np.arange(b,d+.01,st)); g=np.maximum(map_coordinates(A,[Y-b,X-a],order=1,mode='nearest'),.55); lav=np.zeros(g.shape,bool)
+    A=uden_huse(np.load(RAA+'fint.npz')[f'G{k_}'],a,b)
+    for n_ in CF.get('maalt_jord',[])[k_:k_+1]:   # området med samme plads i listen får terrænet at måle ud fra
+        if not os.path.exists(RAA+f'terraen_{n_}.npz'): np.savez_compressed(RAA+f'terraen_{n_}.npz',G=A.astype(np.float32),x0=float(a),y0=float(b),st=1.)
+    st=ST/FT; X,Y=np.meshgrid(np.arange(a,c+.01,st),np.arange(b,d+.01,st)); g=np.maximum(map_coordinates(A,[Y-b,X-a],order=1,mode='nearest'),.55); lav=np.zeros(g.shape,bool)
     for p,lv in VP:
         x0,y0,x1,y1=p.bounds
         if x1<a or x0>c or y1<b or y0>d: continue
         i=contains_xy(p,X,Y); g=np.where(i,np.minimum(g,lv-2.2),g); lav|=i
+    for n_ in CF.get('maalt_jord',[])[k_:k_+1]:   # vejene bliver jævne og flade på tværs
+        if os.path.exists(f'{HER}/veje/{n_}.json'): g,b_=vejhoejde.jaevn(json.load(open(f'{HER}/veje/{n_}.json',encoding='utf8'))['veje'],lambda x,y:map_coordinates(A,[np.asarray(y)-b,np.asarray(x)-a],order=1,mode='nearest'),X,Y,g,(a,b,c,d),[e['id'] for e in V if tag(e,'bridge')],[f for f in map(flade,B) if f is not None and f.intersects(box(a,b,c,d))],P0); BROER+=b_
     i0,j0=round((a-X0)/ST),round((b-Y0)/ST); s=(slice(j0,j0+(g.shape[0]-1)//FT+1),slice(i0,i0+(g.shape[1]-1)//FT+1)); gl=map_coordinates(G,[(Y-Y0)/ST,(X-X0)/ST],order=1,mode='nearest'); v=np.clip(np.minimum.reduce([X-a,c-X,Y-b,d-Y])/75,0,1); g=gl*(1-v)+g*v; G[s]=g[::FT,::FT]
-    q=np.round((g+20)*50).astype('<i4'); q=np.diff(np.diff(q,axis=1,prepend=0),axis=0,prepend=0); FIN.append(dict(x=a,y=b,st=st,w=g.shape[1],h=g.shape[0],z=enc(q.astype('<i2')))); P0('fint terræn',g.shape,len(FIN[-1]['z'])//1024,'KB')
-ud['FIN']=FIN
+    FG.append((a,b,st,g)); q=np.round((g+20)*50).astype('<i4'); q=np.diff(np.diff(q,axis=1,prepend=0),axis=0,prepend=0); FIN.append(dict(x=a,y=b,st=st,w=g.shape[1],h=g.shape[0],z=enc(q.astype('<i2')))); P0('fint terræn',g.shape,len(FIN[-1]['z'])//1024,'KB')
+ud['FIN']=FIN; ud['BROER']=BROER
 H=np.round((G+20)*20).astype('<i4'); ud['HOJDE']=dict(w=len(gx),h=len(gy),z=enc(np.diff(H,axis=1,prepend=0).astype('<i2'))); P0('terræn',G.shape,len(ud['HOJDE']['z'])//1024,'KB',G.min(),G.max())
 def Hn(x,y): return map_coordinates(G,[(np.asarray(y)-Y0)/ST,(np.asarray(x)-X0)/ST],order=1,mode='nearest')
+def Hj(x,y):   # jordens højde, som siden tegner den: det fine net, hvor det findes
+    for a,b,st,g in FG:
+        if a<=min(x) and max(x)<=a+(g.shape[1]-1)*st and b<=min(y) and max(y)<=b+(g.shape[0]-1)*st: return map_coordinates(g,[(np.asarray(y)-b)/st,(np.asarray(x)-a)/st],order=1,mode='nearest')
+    return Hn(x,y)
 
 # ---------- veje ----------
 navne=[''];nidx={'':0}
@@ -98,6 +129,7 @@ def stykker(c): # del ved kanten af byen
     for q in c: (out[-1].append(q) if X0+8<q[0]<X1-8 and Y0+8<q[1]<Y1-8 else out.append([]))
     return [s for s in out if len(s)>1]
 # målte veje (data/veje/*.json) afløser forløb, bredde og fortov; punkter, der ikke er flyttet, beholder deres nøjagtige sted, så krydsene hænger sammen
+CF['maalt_jord']=[n for n in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/jord/{n}.json.gz')]; CF['maalte_huse']=[n for n in CF.get('maalte_huse',[]) if os.path.exists(f'{HER}/huse/{n}.json')]   # et nyt område er ikke målt endnu
 MVF={fn:json.load(open(f'{HER}/veje/{fn}.json',encoding='utf8'))['veje'] for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}.json')}; MV={v['id']:v for l in MVF.values() for v in l}
 for e in V+[e for e in L if tag(e,'railway')=='rail' and tag(e,'highway') is None]:
     if 'geometry' not in e: continue
@@ -159,7 +191,11 @@ def rekt(p):
     xs,ys=snap(c[:,0]),snap(c[:,1])
     if len(xs)<2 or len(ys)<2 or len(xs)>26 or len(ys)>26: return w,[]
     M=contains_xy(q,*np.meshgrid((xs[1:]+xs[:-1])/2,(ys[1:]+ys[:-1])/2)); out=[]
-    for _ in range(6):
+    L_=former.storste(M,xs,ys) if M.any() else []; F_=lambda r:(xs[r[2]]-xs[r[0]])*(ys[r[3]]-ys[r[1]])
+    if len(L_)>1:   # huset består af hovedhus og fløje: hovedhuset er den firkant, der efterlader færrest stykker, så fløjen ikke skærer det over
+        def rest(r): m=M.copy(); m[r[1]:r[3],r[0]:r[2]]=False; return label(m)[1]
+        i0,j0,i1,j1=min((r for r in L_ if F_(r)>.5*F_(L_[0])),key=lambda r:(rest(r),-F_(r))); out.append((xs[i0],ys[j0],xs[i1],ys[j1])); M[j0:j1,i0:i1]=False
+    for _ in range(6-len(out)):
         best=(0,)
         for j0 in range(len(ys)-1):
             col=np.ones(len(xs)-1,bool)
@@ -180,10 +216,10 @@ def rekt(p):
 LAV={'garage','shed','carport','garages','hut','greenhouse','roof','service','allotment_house','storage','storage_tank','slurry_tank','silo'}
 bh,bs,bc=[],[],[];BP=[];st_=collections.Counter()
 # stil: 0 villa, 1 etagehus, 2 hal, 3 butik/midtby, 4 kirke, 5 skur uden vinduer, 6 kontor. tag: 0 fladt, 1 saddeltag, 2 mansard, 3 spir
-def del_(p,stil,tg,ev,rej,mur,tf):
+def del_(p,stil,tg,ev,rej,mur,tf,tk=0):   # tk: hvad taget er lagt med (tagslags.py), ligger i de øverste fire bit sammen med tagformen
     n=len(p); a=sum(p[i][0]*p[(i+1)%n][1]-p[(i+1)%n][0]*p[i][1] for i in range(n))
     if a<0: p=p[::-1]; p=p[-1:]+p[:-1] if tg==1 else p; p=p[1:]+p[:1] if tg==1 and math.dist(p[0],p[1])<math.dist(p[1],p[2]) else p
-    bh.append((stil,tg,min(255,round(ev*5)),min(255,round(rej*10)),mur,tf,n)); bs.extend((round((p[0][0]-X0)*Q),round((p[0][1]-Y0)*Q))); q=[(round(x*10),round(y*10)) for x,y in p]
+    ev=round(min(ev,51)*50); bh.append((stil,tg+16*tk,ev//10,min(255,round(rej*10)),mur,tf,n,ev%10)); bs.extend((round((p[0][0]-X0)*Q),round((p[0][1]-Y0)*Q))); q=[(round(x*10),round(y*10)) for x,y in p]
     for i in range(1,n): bc.extend((q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]))
     BP.append(Polygon(p)); st_[(stil,tg)]+=1
 def mitre(p,d): # indad langs vinkelhalveringen; None hvis taget folder sig
@@ -195,30 +231,39 @@ def mitre(p,d): # indad langs vinkelhalveringen; None hvis taget folder sig
     P=Polygon(o); return o if P.is_valid and P.area>0 and Polygon(p).contains(P) else None
 KE=CF.get('bykerne',{}); KR=KE.get('radius',0); KF=KE.get('felt',[0,0,0,0]); EGNE=CF.get('huse',{})
 # målte huse (data/huse/*.json) afløser skønnene; PAL er deres egne farver, solc deres solceller
-MAALT={}; PAL=[]; solc=[]; FORM={}; BLIND={}; TAGE={'flad':0,'saddel':1,'valm':4,'ensidig':5,'form':6}  # mål i filen er i decimeter
+MAALT={}; PAL=[]; solc=[]; FORM={}; BLIND={}; DET={}; import detaljer,felter; DETALJER=detaljer.alle(HER,CF.get('maalte_huse',[])); TAGE={'flad':0,'saddel':1,'valm':4,'ensidig':5,'form':6}  # mål i filen er i decimeter
 for fn in CF.get('maalte_huse',[]): MAALT.update(json.load(open(f'{HER}/huse/{fn}.json',encoding='utf8'))['huse'])
 RGB=lambda h:[int(h[i:i+2],16) for i in(1,3,5)]
-def farve(h): # der er plads til 224 farver; næsten ens farver deles om én plads
+def farve(h,PAL=PAL): # der er plads til 224 farver; næsten ens farver deles om én plads
     if h not in PAL:
         k=min(PAL,key=lambda q:math.dist(RGB(q),RGB(h)),default=None)
         if k and (len(PAL)>=224 or math.dist(RGB(k),RGB(h))<5): h=k
         else: PAL.append(h)
     return 32+PAL.index(h)
-def maalte(m,stil):
-    for d in m['dele']:
-        p=[(x/10,y/10) for x,y in zip(d['p'][::2],d['p'][1::2])]; t=TAGE[d['t']]; del_(p,d['stil'] if 'stil' in d else stil if Polygon(p).area>=30 or stil!=0 else 5,t,d['e']/10,d.get('r',0)/10,farve(d.get('mur',m['mur'])),farve(d['f']))
+# væggenes farve, målt på skråfoto (data/mure/*.json, lavet af mure.py), regnet om til den farve, væggen skal have i kortet. Væggene har deres egen farveliste
+import skaerm; PALM=[]; MURE={}; TAGK={}; SOLC={}; SOLSET=set()   # SOLC: solceller fundet på fotoet (solceller.py); SOLSET: huse i områder, hvor det er gjort, så huse.py's ældre gæt ikke bruges dér
+for fn in CF.get('maalte_huse',[]):
+    if os.path.exists(f'{HER}/tagslags/{fn}.json'): TAGK.update(json.load(open(f'{HER}/tagslags/{fn}.json')))
+    if os.path.exists(f'{HER}/solceller/{fn}.json'): SOLC.update(json.load(open(f'{HER}/solceller/{fn}.json'))); SOLSET|=set(json.load(open(f'{HER}/huse/{fn}.json',encoding='utf8'))['huse'])
+    if os.path.exists(f'{HER}/mure/{fn}.json'): MURE.update({k:{d:skaerm.hx(skaerm.bag(RGB(c),skaerm.LYS['vaeg'])) for d,c in v.items()} for k,v in json.load(open(f'{HER}/mure/{fn}.json')).items()})
+def maalte(m,stil,nr=None):
+    laest=DETALJER.get(nr)
+    usete=bool(laest) and not any(q.get('aabninger') or q.get('stolper') for q in laest['dele'].values()) and sum(Polygon(list(zip(q['p'][::2],q['p'][1::2]))).area for q in m['dele'])/100>=100   # et stort hus, hvor ingen vægge kunne læses (skygge, udhæng, træer): væggene får skønnede vinduer
+    for j,d in enumerate(m['dele']):
+        lx=laest and laest['dele'].get(str(j))
+        if lx and lx.get('udgaar'): continue
+        if lx: d={**d,'mur':lx.get('farve') or detaljer.MUR.get(lx.get('mur'),d.get('mur',m['mur']))}
+        if str(j) in MURE.get(nr,{}): d={**d,'mur':MURE[nr][str(j)]}
+        p=[(x/10,y/10) for x,y in zip(d['p'][::2],d['p'][1::2])]; t=TAGE[d['t']]; ev=d['e']/10 if 'e' in d else max(1.7,d['z']/10-float(np.mean(Hj(*zip(*p))))); del_(p,d['stil'] if 'stil' in d else stil if Polygon(p).area>=30 or stil!=0 else 5,t,ev,d.get('r',0)/10,farve(d.get('mur',m['mur']),PALM),farve(d['f']),0 if lx else TAGK.get(nr,{}).get(str(j),0))
+        if lx: DET[len(bh)-1]={**detaljer.kort(laest,lx),**({'u':1} if usete else {})}   # vinduer, døre og tag, som er læst på skråfoto
         if 'blind' in d: BLIND[len(bh)-1]=sum(1<<i for i in d['blind']) # sider uden vinduer
         if 'flader' in d: FORM[len(bh)-1]=d['flader'] # egne tagflader: [farve, x,y,z, x,y,z ...], z er over jorden
-        for q in d.get('s',[]): solc.append((len(bh)-1,*q))
-for e in B:
-    f=flade(e)
-    if f is None or f.area<9: continue
-    f=max(dele(f),key=lambda g:g.area,default=None)
-    if f is None or not VIS.buffer(-25).contains(f): continue
-    a=f.area; c=f.centroid; dm=math.hypot(c.x,c.y); ty=tag(e,'building'); nm=tag(e,'name') or ''; lv=tag(e,'building:levels'); lv=float(lv) if lv and lv.replace('.','').isdigit() else 0
-    h=int(hashlib.md5(str(e['id']).encode()).hexdigest()[:8],16); r=lambda k:((h>>(k*5))&31)/31; by=dm<KR or (KF[0]<c.x<KF[2] and KF[1]<c.y<KF[3]); f=f.simplify(.25)
-    if f.geom_type!='Polygon': continue
-    mur,tf=int(r(5)*7.99),1+int(r(4)*6.99); sp=min(np.ptp(np.array(f.minimum_rotated_rectangle.exterior.coords)@np.array([[math.cos(q),math.sin(q)]]).T) for q in np.arange(0,3.1,.1))
+        for q in SOLC.get(nr,{}).get(str(j),[]) if nr in SOLSET else d.get('s',[]): solc.append((len(bh)-1,*q))
+SPV=np.stack([np.cos(np.arange(0,3.1,.1)),np.sin(np.arange(0,3.1,.1))])
+def skoen(e,f):   # hustype, højder, tag og farver ud fra størrelse, brug og sted
+    a=e.get('areal',f.area); c=f.centroid; dm=math.hypot(c.x,c.y); ty=tag(e,'building'); nm=tag(e,'name') or ''; lv=tag(e,'building:levels'); lv=float(lv) if lv and lv.replace('.','').isdigit() else 0
+    h=int(hashlib.md5(str(e['id']).encode()).hexdigest()[:8],16); r=lambda k:((h>>(k*5))&31)/31; by=dm<KR or (KF[0]<c.x<KF[2] and KF[1]<c.y<KF[3])
+    mur,tf=int(r(5)*7.99),1+int(r(4)*6.99); sp=float(np.ptp(np.array(f.minimum_rotated_rectangle.exterior.coords)@SPV,axis=0).min())
     if ty in LAV or a<40: stil,ev,rej,tg=5,2.3+(1.6 if a>150 else 0),(0 if r(1)<.6 else 1.1),(0 if r(1)<.6 else 1)
     elif ty in('church','chapel','mosque') or 'Kirke' in nm or 'kirken' in nm: stil,ev,rej,tg,mur,tf=4,(8.5 if a>400 else 5.2),(7.5 if a>400 else 4.5),1,(0 if 'Frelsers' in nm or 'Kloster' in nm else 5),1
     elif ty=='stadium': stil,ev,rej,tg=2,13,0,0
@@ -231,8 +276,23 @@ for e in B:
     else: n=lv if 0<lv<3 else (2 if r(6)<.16 else 1); stil,ev=0,2.6*n+.15*r(3); fl_=sp>13.5 or r(1)<.24; tg=0 if fl_ else 1; rej=0 if fl_ else 1.9+2.4*r(2)**1.5; tf=tf if not fl_ else 0
     if by and a>1000 and sp>20 and nm not in EGNE and stil in(1,3): stil,ev,rej,tg=(3 if dm<420 else 6 if lv or r(2)<.5 else 2),(3.1*lv+.8 if lv else 7.5+3*r(2)),0,0
     if nm in EGNE: E=EGNE[nm]; stil,ev,rej,tg,mur,tf=(E.get(k,v) for k,v in zip(('stil','mur_hoejde','tag_hoejde','tag','mur','tagfarve'),(stil,ev,rej,tg,mur,tf)))
+    return stil,ev,rej,tg,mur,tf,nm
+MF=[box(*q) for q in CF.get('fint_terraen',[])] if any(k[0]=='g' for k in MAALT) else []   # her er alle huse målt
+for nøgle,m in MAALT.items(): # målte huse står først i listen
+    if MF:
+        f=unary_union([Polygon(list(zip(d['p'][::2],d['p'][1::2]))).buffer(.5) for d in m['dele']]); f=affinity.scale(f,.1,.1,origin=(0,0)); o=osm_tags(f)[1]; maalte(m,skoen(dict(id=nøgle,tags=o['tags'] if o else dict(building='yes')),f)[0],nøgle)
+    elif nøgle.startswith('ny'): maalte(m,0,nøgle)
+for e in B:
+    f=flade(e)
+    if f is None or f.area<9: continue
+    f=max(dele(f),key=lambda g:g.area,default=None)
+    if f is None or not VIS.buffer(-25).contains(f): continue
+    if any(q.contains(f.centroid) for q in MF): continue
+    f=f.simplify(.25)
+    if f.geom_type!='Polygon': continue
+    a=f.area; stil,ev,rej,tg,mur,tf,nm=skoen(e,f)
     nøgle=('r' if e['type']=='relation' else '')+str(e['id'])
-    if nøgle in MAALT and nm not in EGNE: maalte(MAALT[nøgle],stil); continue
+    if nøgle in MAALT and nm not in EGNE: maalte(MAALT[nøgle],stil,nøgle); continue
     if tg==0: tf=0
     ydre=[tuple(q) for q in f.exterior.coords[:-1]]
     if tg==1:
@@ -257,10 +317,8 @@ for e in B:
     if len(ydre)>200: ydre=[tuple(q) for q in f.simplify(1).exterior.coords[:-1]]
     if len(ydre)<3 or len(ydre)>250: continue
     del_(ydre,stil,tg,ev,rej,mur,tf)
-for nøgle,m in MAALT.items(): # huse, der mangler på OpenStreetMap
-    if nøgle.startswith('ny'): maalte(m,0)
-assert len(PAL)<=224,'for mange farver'
-ud['HUSE']=dict(pal=PAL,form=FORM,blind=BLIND,sol=enc(np.array(solc,'<u2')) if solc else 0,n=len(bh),h=enc(np.array(bh,'u1').T),s=enc(np.array(bs,'<u2')),c=enc(np.array(bc,'<i2').reshape(-1,2).T)); P0('huse',len(bh),dict(st_),{k:len(v)//1024 for k,v in ud['HUSE'].items() if isinstance(v,str)})
+assert len(PAL)<=224 and len(PALM)<=224,'for mange farver'
+ud['HUSE']=dict(pal=PAL,palm=PALM,form=FORM,blind=BLIND,det=DET,sol=enc(np.array(solc,'<u2')) if solc else 0,n=len(bh),h=enc(np.array(bh,'u1').T),s=enc(np.array(bs,'<u2')),c=enc(np.array(bc,'<i2').reshape(-1,2).T)); P0('huse',len(bh),dict(st_),{k:len(v)//1024 for k,v in ud['HUSE'].items() if isinstance(v,str)})
 BT=STRtree(BP)
 
 # ---------- træer ----------
@@ -274,70 +332,54 @@ def strimmel(a): # rækkerne imellem regnes ud, og toppen af hver krone findes. 
     return np.concatenate(ud)
 with ThreadPoolExecutor(4) as ex: TR=np.concatenate(list(ex.map(strimmel,range(0,RK,STR))))
 k=(TR[:,0]>X0+5)&(TR[:,0]<X1-5)&(TR[:,1]>Y0+5)&(TR[:,1]<Y1-5); TR=TR[k]; P0('kroner fundet',len(TR))
-# målt jord (data/jord/*.json.gz): træer, hække og faste flader efter luftfoto afløser skønnene inden for dækningen
-MJ=[json.load(gzip.open(f'{HER}/jord/{fn}.json.gz')) for fn in CF.get('maalt_jord',[])]; HV=STRtree([p for p,_ in VP])
-TR=np.c_[TR,np.full((len(TR),2),255.)]; LAG={}; LOV=[]; from shapely import points,prepare,shortest_line,get_coordinates   # felt 5 og 6: farve og art efter luftfotoet, 255 = ikke målt
+# målt jord (data/jord/*.json.gz, lavet af tegn.py): træer, hække, veje, belægning og haver efter luftfoto afløser skønnene inden for dækningen
+MJ=[felter.laeg(json.load(gzip.open(f'{HER}/jord/{fn}.json.gz')),HER,fn) for fn in CF.get('maalt_jord',[])]; HV=STRtree([p for p,_ in VP])
+TR=np.c_[TR,np.full((len(TR),2),255.)]; HSP={}; LAG={}; LOV=[]; from shapely import points   # felt 5 og 6: farve og art efter luftfotoet, 255 = ikke målt
 for fn,m in zip(CF.get('maalt_jord',[]),MJ):
-    if fn not in MVF: continue
-    m['lag'],m['kanter'],g=vejflader.flader(MVF[fn],m['kanter'],m['felt'],P0); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['asfalt'].buffer(.3),g['vejgrus']]); prepare(LAG[fn])
-for m in MJ:
-    # traktorspor og græstotter ligner hække og buske fra luften: på marker og langt fra huse tæller kun det, der er stort nok
-    mk=make_valid(unary_union([f for kl,f in A if kl==1])).buffer(-6); prepare(mk); fjern=lambda x,y:(contains_xy(mk,x,y),~np.isin(np.arange(len(x)),BT.query(points(x,y),predicate='dwithin',distance=38)[0]))
-    t_=np.array(m['traeer'],float); im_,lv_=fjern(t_[:,0],t_[:,1]); st=len(t_); m['traeer']=[t for t,a_,b_ in zip(m['traeer'],im_,lv_) if not((a_ or b_) and (t[2]<3.4 or t[3]<1.6))]
-    mid=np.array([LineString(np.array(h[3:]).reshape(-1,2)).interpolate(.5,normalized=True).coords[0] for h in m['haekke']]); im_,lv_=fjern(*mid.T); le=np.array([LineString(np.array(h[3:]).reshape(-1,2)).length for h in m['haekke']]); sh=len(le); bb=np.array([h[1] for h in m['haekke']]); m['haekke']=[h for h,k in zip(m['haekke'],~im_&~(lv_&((le<18)|(bb<.95)))) if k]; P0('uden for haverne fjernet: buske',st-len(m['traeer']),'hække',sh-len(m['haekke']))
-    # korte stumper, der hverken støder op til en anden hæk, et hus eller en vej, er buske
-    hl=[LineString(np.array(h[3:]).reshape(-1,2)) for h in m['haekke']]; ht=STRtree(hl); nytr,nyh=[],[]; vk_=LAG.get(fn_:=CF['maalt_jord'][MJ.index(m)])
-    for i,(h,l) in enumerate(zip(m['haekke'],hl)):
-        e=[Point(l.coords[0]),Point(l.coords[-1])]
-        if l.length>=11 or any(any(j!=i for j in ht.query(p,predicate='dwithin',distance=2.2)) or len(BT.query(p,predicate='dwithin',distance=2)) or (vk_ is not None and vk_.distance(p)<1.6) for p in e): nyh.append(h); continue
-        for k,q in enumerate(np.arange(.7,l.length,1.7)): p=l.interpolate(q); r=.7+.5*((i*7+k*3)%5)/5; nytr.append([round(p.x,1),round(p.y,1),round(1+1.2*r,1),round(r,1),h[0],6 if (i+k)%2 else 7])
-    P0('løse stumper lavet til buske',len(m['haekke'])-len(nyh)); m['haekke']=nyh; m['traeer']+=nytr
-    dk=make_valid(unary_union([Polygon(p) for p in m['daekning']])); TR=np.concatenate([TR[~contains_xy(dk,TR[:,0],TR[:,1])],np.array([[*t[:4],t[4]+len(LOV),t[5]] for t in m['traeer']],float).reshape(-1,6)]); m['lov0']=len(LOV); LOV+=m.get('farver',[])
+    x0,y0,br=m['felt']; rm=box(x0-40,y0-40,x0+br+40,y0+br+40); bt=STRtree([Polygon(np.array(b[1]).reshape(-1,2)).buffer(0) for b in m.get('belaegning',[])]) if m.get('belaegning') else None
+    ap=f'{HER}/felter/{fn}_asfalt.json'   # store flader med mørk asfalt (asfalt.py) får deres egen klasse
+    if bt is not None and os.path.exists(ap):
+        for x,y,*_ in json.load(open(ap))['punkter']:
+            for k in bt.query(Point(x,y),predicate='within'):
+                b=m['belaegning'][k]
+                if b[0]=='graa' and Polygon(np.array(b[1]).reshape(-1,2),[np.array(q).reshape(-1,2) for q in b[2:]]).buffer(0).contains(Point(x,y)): b[0]='moerk'
+    for nr,lx in DETALJER.items():   # under et tag på stolper (tankstation, åben carport) ligger den samme belægning som ved siden af
+        for j,d in lx['dele'].items():
+            if not d.get('stolper') or nr not in MAALT or int(j)>=len(MAALT[nr]['dele']): continue
+            q=Polygon(np.array(MAALT[nr]['dele'][int(j)]['p']).reshape(-1,2)/10).buffer(0)
+            if not rm.contains(q.centroid): continue
+            k=int(bt.nearest(q)) if bt is not None else -1; kl=m['belaegning'][k][0] if k>=0 and bt.geometries[k].distance(q)<4 else 'graa'; m['belaegning'].append([kl,[round(c,2) for pt in q.buffer(.3,join_style='mitre').exterior.coords[:-1] for c in pt]])
+    m['lag'],g=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
+    # traktorspor og græstotter ligner buske fra luften: på marker og langt fra huse tæller kun det, der er stort nok
+    mk=make_valid(unary_union([f for kl,f in A if kl==1])).buffer(-6); t=np.array(m['traeer'],float).reshape(-1,6); lv=~np.isin(np.arange(len(t)),BT.query(points(t[:,0],t[:,1]),predicate='dwithin',distance=38)[0]); t=t[~((contains_xy(mk,t[:,0],t[:,1])|lv)&((t[:,2]<3.4)|(t[:,3]<1.6)))]; P0('buske uden for haverne fjernet',len(m['traeer'])-len(t))
+    dk=make_valid(unary_union([Polygon(p) for p in m['daekning']])); t[:,4]+=len(LOV); TR=np.concatenate([TR[~contains_xy(dk,TR[:,0],TR[:,1])],t]); m['lov0']=len(LOV); LOV+=m.get('farver',[])
 for g in LAG.values(): TR=TR[~contains_xy(g,TR[:,0],TR[:,1])]   # ingen stammer på kørebane og fortov
 PT=[Point(*p) for p in TR[:,:2]]; ud_=np.zeros(len(TR),bool)
 for T in(KT,BT,STRtree([p for p,_ in VP])): a_,_=T.query(PT,predicate='within'); ud_[a_]=True
 TR=TR[~ud_]; TR=TR[np.lexsort((TR[:,1]//250,TR[:,0]//250))]
-ud['TRAE']=dict(n=len(TR),d=enc(np.concatenate([np.round((TR[:,0]-X0)*Q).astype('<u2').view('u1'),np.round((TR[:,1]-Y0)*Q).astype('<u2').view('u1'),np.clip(np.round(TR[:,2]*6),0,255).astype('u1'),np.clip(np.round(TR[:,3]*10),0,255).astype('u1'),TR[:,5].astype('u1'),TR[:,4].astype('u1')]))); ud['LOV']=LOV; P0('træer',len(TR),len(ud['TRAE']['d'])//1024,'KB')
+ud['TRAE']=dict(n=len(TR),d=enc(np.concatenate([np.round((TR[:,0]-X0)*Q).astype('<u2').view('u1'),np.round((TR[:,1]-Y0)*Q).astype('<u2').view('u1'),np.clip(np.round(TR[:,2]*6),0,255).astype('u1'),np.clip(np.round(TR[:,3]*10),0,255).astype('u1'),TR[:,5].astype('u1'),TR[:,4].astype('u1')])))
+LF={}
+for fn in CF.get('maalt_jord',[]):   # farven på fotoet for hver af områdets plantefarver (loev.py)
+    if os.path.exists(f'{HER}/felter/{fn}_loev.json'): q=json.load(open(f'{HER}/felter/{fn}_loev.json')); [LF.setdefault((s_,f),v) for s_ in('trae','haek') for f,v in q[s_].items()]
+lov=lambda f,s_:skaerm.hx(skaerm.bag([int(LF[s_,f][i:i+2],16) for i in(1,3,5)],skaerm.LYS[s_])) if (s_,f) in LF else f
+ud['LOV']=[lov(f,'trae') for f in LOV]; ud['LOVH']=[lov(f,'haek') for f in LOV]; P0('træer',len(TR),len(ud['TRAE']['d'])//1024,'KB')
 
 JO=[]
 for fn,m in zip(CF.get('maalt_jord',[]),MJ):
-    x0,y0,br=m['felt']; HK=[]; gr=None
-    if fn in LAG: e=[np.array(r.coords) for g in dele(LAG[fn]) for r in (g.exterior,*g.interiors)]; gr=STRtree([LineString(c[i:i+9]) for c in e for i in range(0,len(c)-1,8)])
-    for c,b,hh,*p in m['haekke']:   # hække flyttes ud til kanten af fortovet, og de stopper ved huse og vand
-        _,q,_,_=vejflader.langs(np.array(p,float).reshape(-1,2),1.5); vaek=np.zeros(len(q),bool); PT=[Point(*v) for v in q]
-        for T in(BT,HV): a_,_=T.query(PT,predicate='within'); vaek[a_]=True
-        if gr is not None:
-            fast=vaek.copy()
-            i,j=gr.query_nearest(PT,max_distance=4,all_matches=False); ind=contains_xy(LAG[fn],q[:,0],q[:,1]); vaek[ind]=True
-            for i_,j_ in zip(i,j):
-                n_=np.array(gr.geometries[j_].interpolate(gr.geometries[j_].project(PT[i_])).coords[0]); d=n_-q[i_]; l=float(np.hypot(*d)); sd=-l if ind[i_] else l; mgl=b/2+.12-sd
-                if mgl<=0: continue
-                if mgl>2.2 or l<1e-6: vaek[i_]=True; continue
-                q[i_]+=d/l*(mgl if ind[i_] else -mgl); vaek[i_]=fast[i_]
-        k=0
-        while k<len(q):
-            if vaek[k]: k+=1; continue
-            e=k
-            while e+1<len(q) and not vaek[e+1] and np.hypot(*(q[e+1]-q[e]))<3: e+=1
-            if e>k:
-                l=LineString(q[k:e+1]).simplify(.12)
-                if l.length>2.2: v=np.array(l.coords)[:250]; HK.append((c+m.get('lov0',0),b,hh,v))
-            k=e+1
-    def pak(kanter,vand=0):   # ringe pr. felt på 125 m: felter, antal punkter og punkter som forskelle i 1/20 m
+    x0,y0,br=m['felt']; HK=[]; ram=box(x0+.1,y0+.1,x0+br-.1,y0+br-.1); vj=dele(HSP[fn]); vt=STRtree(vj); spaer=[*BT.geometries,*HV.geometries,*(vj[k].intersection(q) for i in range(br//125) for j in range(br//125) for q in[box(x0+i*125,y0+j*125,x0+i*125+125,y0+j*125+125)] for k in vt.query(q))]; ST_=STRtree(spaer); nb=len(BT.geometries)+len(HV.geometries)
+    for c,b,hh,*p in m['haekke']:   # hække stopper ved huse, veje og vand; ellers står de, som de er tegnet
+        l=LineString(np.array(p,float).reshape(-1,2)).intersection(ram); n=ST_.query(l,predicate='intersects'); l=l.difference(unary_union([spaer[k].buffer(b/2+.05) if k<nb else spaer[k] for k in n])) if len(n) else l
+        HK+=[(c+m.get('lov0',0),b,hh,np.array(e.coords)) for e in getattr(l,'geoms',[l]) if e.geom_type=='LineString' and e.length>1.5]
+    def pak(kanter):   # ringe pr. felt på 125 m: felter, antal punkter og punkter som forskelle i 1/20 m
         ce,ln,ko=[],[],[]
         for k,lo in kanter.items():
-            i,j=map(int,k.split('_')); a0,b0=x0+i*125,y0+j*125; n=0
-            for l in lo:
-                q=np.array(l)
-                if vand and any(contains_xy(VP[t][0],q[:,0],q[:,1]).all() for t in HV.query(box(*q.min(0),*q.max(0)))): continue
-                g=[q] # stykker, der rager ud over feltet, skæres til ved kanten
-                if vand and (q[:,0].min()<a0 or q[:,1].min()<b0 or q[:,0].max()>a0+125 or q[:,1].max()>b0+125):
-                    g=Polygon(q); g=(g if g.is_valid else g.buffer(0)).intersection(box(a0,b0,a0+125,b0+125)); g=[np.array(e.exterior.coords)[:-1] for e in getattr(g,'geoms',[g]) if e.geom_type=='Polygon' and e.area>.2]
-                for q in g: q=np.round((q-(a0,b0))*20).astype(int); ln.append(len(q)); ko.append(np.diff(q,axis=0,prepend=0)); n+=1
-            if n: ce+=[i,j,n]
+            i,j=map(int,k.split('_')); ce+=[i,j,len(lo)]
+            for l in lo: q=np.round((np.array(l)-(x0+i*125,y0+j*125))*20).astype(int); ln.append(len(q)); ko.append(np.diff(q,axis=0,prepend=0))
         return dict(ce=enc(np.array(ce,'<u2')),ln=enc(np.array(ln,'<u2')),ko=enc((np.concatenate(ko) if ko else np.zeros((0,2))).T.astype('<i2')))
-    JO.append(dict(navn=fn,felt=m['felt'],fliser=m['fliser'],daek=m['daekning'],**pak(m['kanter'],1),lag={k:pak(v) for k,v in m.get('lag',{}).items()},hn=enc(np.array([[len(v),c,round(b*100),round(hh*80)] for c,b,hh,v in HK],float).clip(0,255).astype('u1').T),
-        hp=enc(np.diff(np.round((np.concatenate([v for *_,v in HK])-(x0,y0))*20).astype('i4'),axis=0,prepend=0).astype('<i2').T))); P0('målt jord',fn,'hække',len(HK),round(sum(LineString(v).length for *_,v in HK)/1000,1),'km',{k:len(v)//1024 for k,v in JO[-1].items() if isinstance(v,str)},{k:sum(len(x) for x in v.values())//1024 for k,v in JO[-1]['lag'].items()},'KB')
+    # et punkt lige uden for feltet løber rundt til den modsatte side og giver en hæk på flere kilometer
+    hq=np.round((np.concatenate([v for *_,v in HK])-(x0,y0))*20); assert hq.min()>=0 and hq.max()<65536,'en hæk ligger uden for det målte felt'
+    JO.append(dict(navn=fn,felt=m['felt'],fliser=m['fliser'],daek=m['daekning'],lag={k:pak(v) for k,v in m['lag'].items()},hn=enc(np.array([[len(v),c,round(b*100),round(hh*80)] for c,b,hh,v in HK],float).clip(0,255).astype('u1').T),
+        hp=enc(np.diff(np.round((np.concatenate([v for *_,v in HK])-(x0,y0))*20).astype('i4'),axis=0,prepend=0).astype('<i2').T))); P0('målt jord',fn,'hække',len(HK),round(sum(LineString(v).length for *_,v in HK)/1000,1),'km',{k:sum(len(x) for x in v.values())//1024 for k,v in JO[-1]['lag'].items()},'KB')
 ud['JORD']=JO
 # baner: sport, belægning, midte, retning, længde, bredde
 SP={'soccer':1,'tennis':2,'basketball':3,'handball':4}; BA=[]
@@ -352,7 +394,7 @@ ud['BANER']=BA; P0('baner',len(BA))
 
 # ---------- steder til søgning og skilte ----------
 sted={}; SKIP=re.compile('|'.join(map(re.escape,CF.get('skjul_navne',[]))) or '(?!)')
-for e in B+L+V:
+for e in OSMB+L+V:
     n=tag(e,'name')
     if not n or tag(e,'highway','waterway','railway') or SKIP.search(n) or 'geometry' not in e and e['type']!='relation': continue
     f=flade(e)

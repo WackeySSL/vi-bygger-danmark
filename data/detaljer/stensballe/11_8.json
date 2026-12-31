@@ -1,0 +1,5 @@
+{
+"g1205738249":{"ramme":"hvid","dele":{"0":{"mur":"gul","slags":"puds","tag":"tegl","aabninger":[[0,0.8,2.1,0.8,1.4,"vindue",2,2],[0,2.3,2.1,0.8,1.4,"vindue",2,2],[0,3.8,2.1,0.8,1.4,"vindue",2,2],[0,6.6,0,0.7,3.5,"glasdoer"],[0,8.4,2.1,0.8,1.4,"vindue",2,2],[1,2.1,4.8,0.7,1.1,"vindue",2,1],[1,4.5,4.8,0.7,1.1,"vindue",2,1],[1,5.5,2.0,0.8,1.4,"vindue",2,2],[2,6.4,3.2,0.8,0.5,"vindue",2,1],[2,8.9,2.2,0.9,1.5,"vindue",2,2],[2,11.6,2.2,0.8,1.5,"vindue",2,2]],"paa_taget":[["ovenlys",7.0,7.0,0.8,1.1]],"farve":"#a49783"}}},
+"g1205991731":{"ramme":"hvid","dele":{"0":{"mur":"brun","slags":"trae","tag":"pap","aabninger":[]}}},
+"g1205991732":{"ramme":"hvid","dele":{"0":{"mur":"gul","slags":"puds","tag":"tegl","aabninger":[[2,6.4,0,1.3,2.1,"glasdoer",2,1]]},"1":{"mur":"gul","slags":"puds","tag":"tegl","aabninger":[]}}}
+}

@@ -13,16 +13,22 @@ cd side && python3 -m http.server 8787
 Åbn http://127.0.0.1:8787/
 
 ## Vær med
-Læs [CONTRIBUTING.md](CONTRIBUTING.md). Man behøver ikke kunne programmere: kortet bygges af OpenStreetMap, så en rettelse dér kommer med, næste gang byen bliver bygget.
+Læs [CONTRIBUTING.md](CONTRIBUTING.md). Man behøver ikke kunne programmere: kortets navne, veje og områder kommer fra OpenStreetMap, så en rettelse dér kommer med, næste gang byen bliver bygget.
+
+Vil du bygge huse, så følg **[opskriften](data/OPSKRIFT.md)**. Den går trin for trin fra et tomt felt til huse med de rigtige vinduer, døre, hække og veje, og du kan bruge den AI, du plejer.
 
 ## Hvor langt er vi?
 - [x] Horsens: 17 × 14 km med Torvet i midten, søgning, gåtur og kørsel
 - [x] Mål og tegn: afstand, areal, væg til væg, streger, flader, kasser og tekst. Det gemmes i browseren og kan gemmes som fil
 - [x] Link fra et sted på kortet til OpenStreetMap, så man kan rette eller tilføje noget
-- [x] Stensballe: tagform, højde, farver og solceller målt på skråfotos for hvert hus. Se [listen med alle veje og husnumre](data/huse/stensballe.md)
+- [x] Alle huse i Horsens på statens opmålte omrids
+- [x] Skel for hele Horsens: vælg "Vis skel"
+- [x] Stensballe: tagform, højde, farver og solceller målt på luftfotos for hvert hus. Se [listen med alle veje og husnumre](data/huse/stensballe.md)
 - [x] Stensballe: terræn, græs, veje, fortove, stier, baner, træer og hække målt på luftfoto. Stensballeskolen og Stensballehallen er bygget i hånden efter billederne
+- [x] En opskrift, så alle kan bygge et felt på 250 gange 250 meter. Hele Stensballe er bygget efter den
+- [x] Stensballe efter opskriften: vinduer, døre og tagvinduer læst på luftfoto for 3.746 huse, målte hække og rigtige striber
+- [ ] Stensballe: skure, carporte og andre bygninger under 30 kvadratmeter er stadig et skøn
 - [ ] Resten af Horsens målt på samme måde
-- [ ] Skel: siden kan vise dem, men dataene mangler (se [DATA.md](DATA.md))
 - [x] Et script, der henter og bygger en anden by (se [CONTRIBUTING.md](CONTRIBUTING.md))
 - [ ] Siden er stadig skrevet til Horsens: titlen og stedet, man starter
 - [ ] Kortet delt i felter, som hentes, når man nærmer sig dem
@@ -41,7 +47,10 @@ Læs [CONTRIBUTING.md](CONTRIBUTING.md). Man behøver ikke kunne programmere: ko
   - `three.js`: tegnebiblioteket three.js r187
 - `data/byer/` beskriver byerne: midte, størrelse og særlige huse
 - `data/hent.py` henter rådata til en by, og `data/byg.py` laver byen ud fra dem. Rådata ligger i `data/raa/` og er ikke med i projektet
-- `data/skel.py` laver skel til en by ud fra en fil med jordstykker
+- `data/orto.py` henter et skarpt luftfoto af et område, og `data/tegn.py` tegner hække, veje, indkørsler og haver efter det med lige linjer
+- `data/hent_geo.py` henter omrids, skel og opmålte vejkanter fra Dataforsyningen (kræver en gratis nøgle), og `data/skel.py` gør skellene klar til siden
+- `data/bygninger.py`, `data/tage.py` og `data/huse.py` måler husenes tage på luftfotos. `data/former.py` deler et hus i hovedhus og fløje
+- `data/felt.py` måler et felt med `data/hoejder.py`, `data/haekke.py` og `data/maerker.py`, og `data/ark.py` laver ark af husene. Det sker efter [opskriften](data/OPSKRIFT.md), og `data/tjek.py` finder fejl. `data/foto.py`, `data/felter.py` og `data/detaljer.py` er fælles kode
 - `proever/skud.mjs` tager billeder og kører prøver i Chrome
 
 ## Licens
