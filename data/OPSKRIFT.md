@@ -8,6 +8,7 @@ Området er delt i **felter på 250 gange 250 meter**. Ét felt er én opgave. H
 |---|---|---|
 | `data/felter/<område>/<felt>.json` | hække, buske, træer, striber og det rigtige forløb af vejens kant | scripts |
 | `data/detaljer/<område>/<felt>.json` | vinduer, døre, porte, mur og tag på hvert hus | dig eller din AI |
+| `data/facader/<område>.json` | facader, der står inde under et stort tag: dybde, søjler og felter | `facader.py`, set efter af dig eller din AI |
 
 Et felt hedder fx `7_2`: nummer 7 mod øst og nummer 2 mod nord fra områdets sydvestlige hjørne, talt fra 0.
 
@@ -135,6 +136,67 @@ Gode råd:
 - Skure, garager og carporte under 30 kvadratmeter kan vente. De tegnes uden vinduer
 - Lad ikke AI'en se på andet end arkene. Den må ikke slå husene op på nettet
 
+## 4b. Facader under et stort tag
+
+Arket retter væggen op, som om den stod helt ude ved tagkanten. Det passer på de fleste huse. På skoler, institutioner og butikker står facaden tit et par meter inde under taget, og så viser arket søjler og jord i stedet for væggen. Dem finder `facader.py`:
+
+```bash
+python data/facader.py horsens stensballe g1038014956 --noegle ~/noegle.txt     # husnumre eller felter: laver forslag og ark
+python data/facader.py horsens stensballe brug g1038014956_0_2                  # hus_del_side: læg den gode facade ind i kortet
+```
+
+1. Scriptet retter væggen op på 3-5 skråfotos, hver gang 20 cm længere inde. Dér, hvor fotoene viser det samme, står væggen.
+2. Skyggen fra taget regnes ud fra solens stand på fotoets klokkeslæt og lysnes. Ellers ligner den mørkt glas.
+3. Søjler findes som smalle, lyse streger ude ved tagkanten. Facaden deles i felter med hver sin farve, og mørke felter bliver til ruder.
+4. Tage, buske og huse foran sorteres fra: taget kendes på farven og omridset, buske på, at de er grønne.
+5. **Selvtjek:** ét foto bliver gemt og ikke læst. Bagefter skal scriptet gætte, hvordan væggen ser ud på netop det foto. En facade består kun, når gættet ligner fotoet (mindst 0,5 af 1), ligner klart bedre end det gamle hus, og der er søjler eller en skygge, der passer med solen. Ellers skal dybden selv vise, at den er rigtig.
+
+Scriptet skriver JA eller nej ud for hver facade, og hvorfor de andre vægge blev sprunget over.
+
+**Se alligevel hvert JA efter.** Arkene ligger i `data/raa/<by>/facader/`: facaden i den fundne dybde, skyggen lysnet, fotoet fra selvtjekket, det gamle hus, scriptets gæt og felterne. Tag kun facaden med, når gættet og fotoet viser det samme. En altan eller en udvendig trappe kan bestå prøven uden at være en væg: den skal du lade være. Døre og vinduer skriver du stadig i `detaljer`. De flytter selv med ind på facaden.
+
+Byg kortet, og sammenlign huset før og efter med fotoet. Ligner det ikke bedre, så tag facaden ud igen: slet huset i `data/facader/<område>.json`. I Stensballe bestod 23 af 195 forslag på de store bygninger selvtjekket, men kun 3 gjorde kortet bedre.
+
+## 4c. Tagets form: skæve tagrygge, skrå gavle og kviste
+Kør trinene i denne rækkefølge, når husene er målt og læst. Alle tal findes på fotoene ovenfra.
+1. `python data/tagryg.py <by> <område> --noegle <fil>` retter tage, der er målt som to smalle tage, men er ét med skæv tagryg. Det sker især på rækkehuse med mange kviste.
+2. `python data/valme.py <by> <område> --noegle <fil>` finder gavle, der er skåret af. En skrå ende har sin egen ensartede farve på fotoet, og den trekant leder scriptet efter. Resultatet ligger i `data/valme/<område>.json`. Ser en skrå gavl forkert ud i kortet, så slet den dér.
+3. `python data/kviste.py <by> <område> find --noegle <fil>` laver ark med de tage, der kan have kviste. Læs dem, og skriv kvistene i `data/kviste/<område>_laest.json`. Hver kvist er `[x0,x1,y0,y1]` i meter, som tallene på arket står. Et vindue, der ligger fladt i taget, er ikke en kvist. Det er et andet af husets tage, der krydser ind, heller ikke.
+4. `python data/kviste.py <by> <område> maal --noegle <fil>` måler højden og lægger kvistene i `data/kviste/<område>.json`.
+
+## 4c2. Tagets farver
+`python data/tagfarver.py <by> <område> --noegle <fil>` måler farven på de tage, der har fået den fælles gråbrune farve, fordi de ikke kunne måles, og retter de farver, der er tydeligt forkerte. Den finder også de hætter, der er lyse. Kør den, når husene er læst.
+
+`python data/tagfelter.py <by> <område> --noegle <fil>` deler store flade tage i felter med hver sin farve, fx når halvdelen har fået nyt tagpap.
+
+## 4d. Åbne carporte og halvtage
+`python data/carporte.py <by> <område> ark --noegle <fil>` laver ark med de små bygninger, der ikke er læst endnu. Skriv i `data/carporte/<område>.json`, hvilke sider man kan se ind under taget fra, og væggens farve: `{"g1038009345_0":["0","brun"]}`. Brug `"alle"`, når taget står på stolper hele vejen rundt, `""`, når der er vægge på alle sider, og `"x"`, når det ikke er en lille bygning. En side i skygge er ikke i sig selv åben: se efter væggens fod. I Stensballe blev 48 af 57 kendte bygninger læst rigtigt som åbne eller lukkede.
+
+## 4e. Åbne hjørner og overdækkede indgange på større bygninger
+`python data/udhaeng.py <by> <område> --noegle <fil>` leder efter steder, hvor væggen mangler, og man kan gå ind under taget. Det lægger fotoene ned på gulvet bag væggen: er de enige om gulvet, men ikke om væggen, er der nok åbent. Linjerne "åbent hjørne" er steder, hvor to vægge, der mødes, begge ser åbne ud. Se dem først.
+
+Fundene er forslag, ikke svar. I Stensballe gav 175 store bygninger ni hjørner, og kun tre af dem så rigtige ud på fotoet. Se arkene i `data/raa/<by>/udhaeng/`, og skriv de rigtige i `data/udhaeng/<område>.json`: `{"g1038010184_0":[[39.5,42.8,0,2.6,3.15]]}`. Tallene er fra og til langs side 0, fra og til ind over huset, og højden op til underkanten af taget, alt i meter. Det virker kun på dele med fire hjørner. Et mørkt felt under en lys kant ved et hjørne er tit en åbning og ikke et vindue: se efter, om gulvet udenfor fortsætter ind under taget.
+
+## 4f. Lad scriptet læse de store bygninger først
+En boligblok har hundrede vinduer eller flere. Her er scriptet hurtigere end øjet:
+
+1. `python data/laes.py <by> <område> <huse> --noegle <fil>` finder vinduer og døre på skråfotoet og tegner dem på billeder i `data/raa/<by>/laes/`. Lyseblå er vinduer, gul er glasdøre, lilla er døre. Det sorte billede under viser, hvor væggen skiller sig ud fra sin egen farve.
+2. Se hvert billede igennem. Ret det, der er forkert.
+3. `python data/laes.py <by> <område> kladde <fil.json> <huse>` skriver fundene som en læsning. Murens farve, materialet og taget står som `?`, for dem kan scriptet ikke se. Læs dem på arket.
+4. Gem den i `data/detaljer/<område>/`, og kør `data/tjek.py`.
+
+Målt på 27 store bygninger, som scriptet ikke har lært af: det finder 58 % af åbningerne, og 77 % af det, det finder, er rigtigt. På rene facader i sol finder det næsten alt. På små huse finder det kun omkring halvdelen: dem læser du hurtigere på arket. Det tager typisk fejl her:
+- baldakiner over indgange, trin, bede og havemøbler bliver til vinduer
+- svalegange og trappetårne foran væggen
+- hvide vinduer på en lys væg og vægge, der kun ses på to fotos
+- naboens tag eller en lys plads, der står foran væggen
+
+Murens farve måles i forvejen af `mure.py`. Er en mur læst som rød, gul eller brun, men målt næsten grå eller helt hvid, er den målt i skygge, på en svalegang eller på vinduerne. Så giver `byg.py` den farve fra en anden del af huset eller fra områdets andre mure. Derfor er det vigtigt, at farveordet er læst rigtigt.
+
+Har byggeriet en rytme, så skriv den i stedet for at rette vindue for vindue: samme vindue i de samme afstande på hver etage.
+
+Modellen ligger i `data/laes_model.json`. `data/laes_laer.py` laver den om ud fra de huse, der allerede er læst. Gem altid nogle huse, den ikke lærer af, og mål på dem. Behold kun en ændring, hvis tallet bliver bedre.
+
 ## 5. Prøv og ret
 ```bash
 python data/tjek.py stensballe 7_2 ret
@@ -168,7 +230,7 @@ Du får ét billede (et ark) for hvert hus og skriver, hvad der kan ses. Et scri
 
 ## Regler for højden
 1. **Tagkanten skjuler toppen af væggen**, for fotoet er taget skråt ovenfra. Et vindue eller en dør, der går helt op til tagkanten, slutter ved **2,1**. Et vindue fra 0,9 og op til tagkanten er altså 1,2 højt. Kan du se overkanten af vinduet, så brug det, du ser.
-2. **Døre begynder altid ved 0**, også når de ser ud til at svæve.
+2. **Døre begynder altid ved 0**, også når de ser ud til at svæve. Det gælder ikke altandøre oppe på en etage.
 3. **Står hele væggens fod højere end 0 på skalaen**, fx ved 0,4, så træk det fra alle højder på den væg.
 
 ## Regler for det, du ser
@@ -211,7 +273,8 @@ Du får ét billede (et ark) for hvert hus og skriver, hvad der kan ses. Et scri
 - **`mur`**: `roed`, `gul`, `brun`, `hvid`, `graa`, `sort`, `blaa` eller `groen`
 - **`slags`** på muren: `sten` (mursten), `puds` (glat eller malet) eller `trae` (brædder)
 - **`tag`**: `tegl` (bølgede tagsten), `plader`, `pap` (glat, næsten altid fladt), `staal`, `straa` eller `glas`
-- **`paa_taget`**: `[slags, langs, ind]` for midten af tingen. Slags er `skorsten` (muret, kaster skygge), `haette` (lille rør eller udluftning), `ovenlys` (tagvindue, skriv også bredde og højde) eller `ventilation` (kasse med blæsere eller rør på et fladt tag, skriv også bredde og længde). Solceller er målt i forvejen
+- **`paa_taget`**: `[slags, langs, ind]` for midten af tingen. Slags er `skorsten` (muret, kaster skygge), `haette` (lille rør eller udluftning), `ovenlys` (tagvindue, skriv også bredde og højde) `ventilation` (kasse eller rør på et fladt tag, skriv også bredde og længde), `koeler` (lys kasse med runde blæsere på toppen, skriv kassens bredde og længde; blæserne tegnes selv) eller `raekvaerk` (rækværk om et anlæg, skriv bredde og længde). Solceller er målt i forvejen
+- **`foran`**: altaner og baldakiner foran væggen: `[side, venstre kant, bund, bredde, højde, dybde, "altan" eller "baldakin", farve]`. Højden på en altan er brystningens. Døren bag altanen skrives som en `glasdoer`, der begynder ved altanens gulv
 - **`gavl`**: `["hvid", "trae"]`, når trekanten øverst i gavlene er anderledes end muren
 - **`sider`**: `{"2": ["hvid", "trae"]}`, når én side er anderledes end resten af delen
 - **`ramme`**: vinduernes farve: `hvid`, `sort`, `graa`, `brun` eller `roed`. Skriv `hvid`, hvis der ingen vinduer er

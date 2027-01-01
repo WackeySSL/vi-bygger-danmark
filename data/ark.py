@@ -47,8 +47,8 @@ def skrift(n):   # en skrift med æ, ø og å. Findes ingen af dem, skrives der 
         except OSError: pass
     return ImageFont.load_default(n),False
 (FT,DK),(FB,_)=skrift(15),skrift(19); tekst=lambda t:t if DK else t.replace('ø','oe').replace('å','aa').replace('æ','ae'); PX=36   # punkter pr. meter
-def lys(a):   # træk lyset ud, så væggen under udhænget kan ses
-    a=a.astype(float); g=a.mean(-1); lo,hi=np.percentile(g,2),np.percentile(g,97); f=np.clip((g-lo)/max(25,hi-lo),0,1)**.62*235/np.maximum(g,1); return (a*f[...,None]).clip(0,255).astype(np.uint8)
+def lys(a):   # træk lyset ud, så en væg i skygge kan ses, også når tagkanten eller jorden ved siden af er hvid af sol
+    a=a.astype(float); g=a.mean(-1); lo,hi=np.percentile(g,2),min(np.percentile(g,97),2*np.median(g)+25); f=np.clip((g-lo)/max(25,hi-lo),0,1)**.62*235/np.maximum(g,1); return (a*f[...,None]).clip(0,255).astype(np.uint8)
 def aabent(v,f):   # hvor stor en del af væggen er fri af andre huse på billedet
     c=(v['a']+v['b'])/2; E,N=hg.til(c[None])[0]; pc=f['properties']['pers:perspective_center']; q=hg.fra(np.array([pc[:2]],float))[0]; h0=pc[2]; ok=[]
     for t in(.15,.4,.65,.9):

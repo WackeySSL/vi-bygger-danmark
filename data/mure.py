@@ -10,6 +10,7 @@ from ark import *
 import skaerm
 FIL=f'{HER}/mure/{OMR}.json'; RAAFIL=f'{RAA}mure_{OMR}.json'; ST=.12
 def baand(w):   # det stykke af væggen, farven tages fra: over fliser og buske foran væggen, og under tagfoden og dens skygge
+    if w['top']-w['z0']>6: return w['z0']+2.8,w['top']-.3   # en høj væg: over soklen, som tit er mørk, og op til taget
     lo,hi=w['z0']+.9,min(w['z0']+2.2,w['top']-.3); return (lo,hi) if hi-lo>=.5 else (w['z0']+.4,max(w['z0']+.9,w['top']-.2))
 def strimmel(w,f):   # væggen set lige forfra
     L=w['L']; u=(w['b']-w['a'])/L; s=np.arange(.3,L-.3,ST); lo,hi=baand(w); z=np.arange(hi,lo,-ST); S_,Z=np.meshgrid(s,z); X=w['a'][0]+u[0]*S_; Y=w['a'][1]+u[1]*S_
@@ -33,7 +34,7 @@ def raa(k):   # hver væg: [del, side, længde, hvor lige fotoet ser på den, an
 LOFT=3e9   # så meget må de hentede fotos fylde. De ældste slettes først
 def ryd():
     F=[]
-    for p in glob.glob(RAA+'fotolager/*.npy'):   # en fil kan nå at blive flyttet af en anden tråd, mens der ryddes
+    for p in glob.glob(RAA+'fotolager/*'):   # en fil kan nå at blive flyttet af en anden tråd, mens der ryddes
         try: F.append((os.path.getmtime(p),os.path.getsize(p),p))
         except OSError: pass
     F.sort(); n=sum(f[1] for f in F)

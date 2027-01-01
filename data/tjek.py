@@ -37,6 +37,9 @@ def tjek(ud,H):
                 if 1.75<top<2.5 and y<1.7: top=2.1   # små, høje vinduer beholder deres mål
                 x0,x1=max(.1,x),min(L[s]-.1,x+b); ny.append([s,round(x0,2),round(y,2),round(x1-x0,2),round(top-y,2),t,*o[6:]])
             d['aabninger']=ny
+            for q in d.get('foran',[]):
+                if len(q)!=8 or q[6] not in FORAN or q[7] not in MUR or not all(isinstance(v,(int,float)) for v in q[:6]) or not 0<=q[0]<len(p): f(f'del {j}: forkert ting foran væggen {q}')
+                elif q[1]<-.6 or q[1]+q[3]>L[q[0]]+.6 or not .05<=q[4]<=3 or not .2<=q[5]<=4: f(f'del {j} side {q[0]}: {q[6]} ved {q[1]} passer ikke på væggen')
             for q in d.get('paa_taget',[]):
                 if q[0] not in PAA_TAGET or len(q) not in(3,5) or not all(isinstance(v,(int,float)) for v in q[1:]) or (q[0]=='ventilation' and len(q)!=5): f(f'del {j}: forkert ting på taget {q}')
                 elif len(p)==4 and not(-1<=q[1]<=L[0]+1 and -1<=q[2]<=L[1]+1): f(f'del {j}: {q[0]} ligger uden for taget')

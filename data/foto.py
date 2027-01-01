@@ -27,10 +27,15 @@ class Foto(orto.Foto):
     def __init__(s,f,niv=0):   # niv 0 er fuld skarphed, 1 er halv
         orto.NIV=niv; super().__init__(f,noegle()); s.id=f['id']; s.niv=niv
     def hent(s,k):
-        p=f'{RAA}fotolager/{s.niv}_{s.id}_{k}.npy'
-        try: a=np.load(p); os.utime(p); return a   # os.utime: det, der er brugt for nylig, bliver liggende
+        p=f'{RAA}fotolager/{s.niv}_{s.id}_{k}'   # .jpg er bidden, som den blev hentet. .webp er ældre bidder, pakket uden tab
+        for e in('.jpg','.webp'):
+            try: b=open(p+e,'rb').read(); a=s.pak_ud(b); os.utime(p+e); return a   # os.utime: det, der er brugt for nylig, bliver liggende
+            except (FileNotFoundError,OSError): pass
+        try: return np.load(p+'.npy')
         except (FileNotFoundError,ValueError,EOFError): pass
-        d=orto.aabn(s.url,s.k,(s.o[k],s.o[k]+s.n[k]-1)); im=Image.open(io.BytesIO(s.tab[:-2]+d[2:])); a=np.asarray(im); a=255-a if im.mode=='CMYK' else a; t=f'{p}.{os.getpid()}.npy'; np.save(t,a); os.replace(t,p); return a
+        d=orto.aabn(s.url,s.k,(s.o[k],s.o[k]+s.n[k]-1)); b=s.tab[:-2]+d[2:]; a=s.pak_ud(b); t=f'{p}.{os.getpid()}_{__import__("threading").get_ident()}.tmp'; open(t,'wb').write(b); os.replace(t,p+'.jpg'); return a
+    @staticmethod
+    def pak_ud(b): im=Image.open(io.BytesIO(b)); a=np.asarray(im); return 255-a if im.mode=='CMYK' else a
     def klip(s,u0,v0,u1,v1,lag=3):   # et rent udsnit af fotoet
         u0,v0,u1,v1=[int(round(q)) for q in(u0,v0,u1,v1)]; t=s.tb; ud=np.zeros((v1-v0,u1-u0,lag),np.uint8)
         for j in range(max(0,v0//t),min((s.H-1)//t,v1//t)+1):

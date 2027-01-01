@@ -9,7 +9,7 @@ from ark import *
 FIL=f'{HER}/tagslags/{OMR}.json'; RAAFIL=f'{RAA}tagslags_{OMR}.json'; MINDST=40; LOFT=3e9
 def ryd():
     F=[]
-    for p in glob.glob(RAA+'fotolager/*.npy'):   # en fil kan nå at blive flyttet af en anden tråd, mens der ryddes
+    for p in glob.glob(RAA+'fotolager/*'):   # en fil kan nå at blive flyttet af en anden tråd, mens der ryddes
         try: F.append((os.path.getmtime(p),os.path.getsize(p),p))
         except OSError: pass
     F.sort(); n=sum(f[1] for f in F)

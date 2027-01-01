@@ -247,11 +247,30 @@ def farve(h,PAL=PAL): # der er plads til 224 farver; næsten ens farver deles om
         else: PAL.append(h)
     return 32+PAL.index(h)
 # væggenes farve, målt på skråfoto (data/mure/*.json, lavet af mure.py), regnet om til den farve, væggen skal have i kortet. Væggene har deres egen farveliste
-import skaerm; PALM=[]; MURE={}; TAGK={}; SOLC={}; SOLSET=set()   # SOLC: solceller fundet på fotoet (solceller.py); SOLSET: huse i områder, hvor det er gjort, så huse.py's ældre gæt ikke bruges dér
+import skaerm; PALM=[]; MURE={}; FACADER={}; TAGK={}; SOLC={}; SOLSET=set()   # SOLC: solceller fundet på fotoet (solceller.py); SOLSET: huse i områder, hvor det er gjort, så huse.py's ældre gæt ikke bruges dér
 for fn in CF.get('maalte_huse',[]):
     if os.path.exists(f'{HER}/tagslags/{fn}.json'): TAGK.update(json.load(open(f'{HER}/tagslags/{fn}.json')))
     if os.path.exists(f'{HER}/solceller/{fn}.json'): SOLC.update(json.load(open(f'{HER}/solceller/{fn}.json'))); SOLSET|=set(json.load(open(f'{HER}/huse/{fn}.json',encoding='utf8'))['huse'])
-    if os.path.exists(f'{HER}/mure/{fn}.json'): MURE.update({k:{d:skaerm.hx(skaerm.bag(RGB(c),skaerm.LYS['vaeg'])) for d,c in v.items()} for k,v in json.load(open(f'{HER}/mure/{fn}.json')).items()})
+    if os.path.exists(f'{HER}/facader/{fn}.json'): FACADER.update(json.load(open(f'{HER}/facader/{fn}.json')))
+    if os.path.exists(f'{HER}/mure/{fn}.json'):
+        m_,n_=detaljer.kuloer(json.load(open(f'{HER}/mure/{fn}.json')),DETALJER); print(f'murfarver rettet efter læsningen: {n_}')
+        MURE.update({k:{d:skaerm.hx(skaerm.bag(RGB(c),skaerm.LYS['vaeg'])) for d,c in v.items()} for k,v in m_.items()})
+KVIST={}; VALM={}; TFELT={}
+for fn in CF.get('maalte_huse',[]):   # kviste (kviste.py) og åbne carporte (carporte.py)
+    if os.path.exists(f'{HER}/kviste/{fn}.json'): KVIST.update(json.load(open(f'{HER}/kviste/{fn}.json')))
+    if os.path.exists(f'{HER}/udhaeng/{fn}.json'): detaljer.udhaeng(DETALJER,MAALT,json.load(open(f'{HER}/udhaeng/{fn}.json')))
+    if os.path.exists(f'{HER}/tagfarver/{fn}.json'):
+        for k_,v_ in json.load(open(f'{HER}/tagfarver/{fn}.json')).items():
+            for j_,c_ in v_.items():
+                if k_ in MAALT and int(j_)<len(MAALT[k_]['dele']): MAALT[k_]['dele'][int(j_)]['f']=c_
+        for k_,v_ in json.load(open(f'{HER}/tagfarver/{fn}_haetter.json')).items():
+            for j_,i_ in v_.items():
+                t_=DETALJER.get(k_,{}).get('dele',{}).get(j_,{}).get('paa_taget',[])
+                for n_ in i_:
+                    if n_<len(t_) and t_[n_][0]=='haette': t_[n_][0]='lys_haette'
+    if os.path.exists(f'{HER}/tagfelter/{fn}.json'): TFELT.update(json.load(open(f'{HER}/tagfelter/{fn}.json')))
+    if os.path.exists(f'{HER}/valme/{fn}.json'): VALM.update(json.load(open(f'{HER}/valme/{fn}.json')))
+    if os.path.exists(f'{HER}/carporte/{fn}.json'): detaljer.carporte(DETALJER,MAALT,json.load(open(f'{HER}/carporte/{fn}.json')))
 def maalte(m,stil,nr=None):
     laest=DETALJER.get(nr)
     usete=bool(laest) and not any(q.get('aabninger') or q.get('stolper') for q in laest['dele'].values()) and sum(Polygon(list(zip(q['p'][::2],q['p'][1::2]))).area for q in m['dele'])/100>=100   # et stort hus, hvor ingen vægge kunne læses (skygge, udhæng, træer): væggene får skønnede vinduer
@@ -262,6 +281,15 @@ def maalte(m,stil,nr=None):
         if str(j) in MURE.get(nr,{}): d={**d,'mur':MURE[nr][str(j)]}
         p=[(x/10,y/10) for x,y in zip(d['p'][::2],d['p'][1::2])]; t=TAGE[d['t']]; ev=d['e']/10 if 'e' in d else max(1.7,d['z']/10-float(np.mean(Hj(*zip(*p))))); del_(p,d['stil'] if 'stil' in d else stil if Polygon(p).area>=30 or stil!=0 else 5,t,ev,d.get('r',0)/10,farve(d.get('mur',m['mur']),PALM),farve(d['f']),0 if lx else TAGK.get(nr,{}).get(str(j),0))
         if lx: DET[len(bh)-1]={**detaljer.kort(laest,lx),**({'u':1} if usete else {})}   # vinduer, døre og tag, som er læst på skråfoto
+        if lx and not lx.get('stolper') and str(j) in FACADER.get(nr,{}):   # facaden står inde under taget
+            fa=detaljer.facade(FACADER[nr][str(j)],lx,lambda c:skaerm.hx(skaerm.bag(c,skaerm.LYS['vaeg'])))
+            if fa: DET[len(bh)-1]['f']=fa; detaljer.flyt(FACADER[nr][str(j)],DET[len(bh)-1]['v']); DET[len(bh)-1].pop('u',None)
+        if str(j) in KVIST.get(nr,{}): DET.setdefault(len(bh)-1,{**detaljer.kort({},{}),'u':1})['q']=[[*q[:7],skaerm.hx(skaerm.bag(q[9],1.04)) if q[9] else 0] for q in KVIST[nr][str(j)]]   # u: væggene får skønnede vinduer, når huset ikke er læst
+        if str(j) in VALM.get(nr,{}): DET.setdefault(len(bh)-1,{**detaljer.kort({},{}),'u':1})['e']=VALM[nr][str(j)]
+        if str(j) in KVIST.get(nr,{}) and DET[len(bh)-1].get('t'):   # et tagvindue, hvor der står en kvist, er kvisten
+            W_=math.dist(p[0],p[3]); DET[len(bh)-1]['t']=[q for q in DET[len(bh)-1]['t'] if q[0]!=2 or not any(k[1]-.4<q[1]<k[2]+.4 and k[3]-.5<(W_-q[2] if k[0] else q[2])<k[3]+3.2 for k in KVIST[nr][str(j)])]
+        if str(j) in TFELT.get(nr,{}) and t==0: DET.setdefault(len(bh)-1,{**detaljer.kort({},{}),'u':1})['h']=[[*q[:4],skaerm.hx(skaerm.bag(q[4],1.04))] for q in TFELT[nr][str(j)]]
+        if d.get('ryg'): DET.setdefault(len(bh)-1,{**detaljer.kort({},{}),'u':1})['y']=1   # tagryggen deles med husets andet tag: intet udhæng dér
         if 'blind' in d: BLIND[len(bh)-1]=sum(1<<i for i in d['blind']) # sider uden vinduer
         if 'flader' in d: FORM[len(bh)-1]=d['flader'] # egne tagflader: [farve, x,y,z, x,y,z ...], z er over jorden
         for q in SOLC.get(nr,{}).get(str(j),[]) if nr in SOLSET else d.get('s',[]): solc.append((len(bh)-1,*q))
@@ -284,6 +312,7 @@ def skoen(e,f):   # hustype, højder, tag og farver ud fra størrelse, brug og s
     if nm in EGNE: E=EGNE[nm]; stil,ev,rej,tg,mur,tf=(E.get(k,v) for k,v in zip(('stil','mur_hoejde','tag_hoejde','tag','mur','tagfarve'),(stil,ev,rej,tg,mur,tf)))
     return stil,ev,rej,tg,mur,tf,nm
 MF=[box(*q) for q in CF.get('fint_terraen',[])] if any(k[0]=='g' for k in MAALT) else []   # her er alle huse målt
+MT=STRtree(MP:=[Polygon([(x/10,y/10) for x,y in zip(d['p'][::2],d['p'][1::2])]).buffer(0) for m in MAALT.values() for d in m['dele']]) if MF else None; dobbelt=0
 for nøgle,m in MAALT.items(): # målte huse står først i listen
     if MF:
         f=unary_union([Polygon(list(zip(d['p'][::2],d['p'][1::2]))).buffer(.5) for d in m['dele']]); f=affinity.scale(f,.1,.1,origin=(0,0)); o=osm_tags(f)[1]; maalte(m,skoen(dict(id=nøgle,tags=o['tags'] if o else dict(building='yes')),f)[0],nøgle)
@@ -294,6 +323,7 @@ for e in B:
     f=max(dele(f),key=lambda g:g.area,default=None)
     if f is None or not VIS.buffer(-25).contains(f): continue
     if any(q.contains(f.centroid) for q in MF): continue
+    if MT and sum(MP[i].intersection(f).area for i in MT.query(f))>.4*f.area: dobbelt+=1; continue   # i kanten af området: huset er allerede målt
     f=f.simplify(.25)
     if f.geom_type!='Polygon': continue
     a=f.area; stil,ev,rej,tg,mur,tf,nm=skoen(e,f)
@@ -359,7 +389,7 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
                 if b[0]=='graa' and Polygon(np.array(b[1]).reshape(-1,2),[np.array(q).reshape(-1,2) for q in b[2:]]).buffer(0).contains(Point(x,y)): b[0]='moerk'
     for nr,lx in DETALJER.items():   # under et tag på stolper (tankstation, åben carport) ligger den samme belægning som ved siden af
         for j,d in lx['dele'].items():
-            if not d.get('stolper') or nr not in MAALT or int(j)>=len(MAALT[nr]['dele']): continue
+            if d.get('inde') or not(d.get('stolper') or any(a[5]=='aaben' and a[3]>2 for a in d.get('aabninger',[]))) or nr not in MAALT or int(j)>=len(MAALT[nr]['dele']): continue
             q=Polygon(np.array(MAALT[nr]['dele'][int(j)]['p']).reshape(-1,2)/10).buffer(0)
             if not rm.contains(q.centroid): continue
             k=int(bt.nearest(q)) if bt is not None else -1; kl=m['belaegning'][k][0] if k>=0 and bt.geometries[k].distance(q)<4 else 'graa'; m['belaegning'].append([kl,[round(c,2) for pt in q.buffer(.3,join_style='mitre').exterior.coords[:-1] for c in pt]])
