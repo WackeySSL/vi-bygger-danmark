@@ -9,9 +9,7 @@
   {"punkt": [4067, 565], "radius": 6, "grund": "Tulipanparken: rigtige tern ved et bump, som ikke er med i statens kort."},
   {"punkt": [2573, 700], "radius": 15, "grund": "Den store vej helt mod vest mangler i vejfilen. Spærrefladen er rigtig."},
   {"punkt": [2645, 723], "radius": 32, "grund": "Den store vej helt mod vest mangler i vejfilen. Spærrefladen og midterlinjen er rigtige."},
-  {"punkt": [2677, 396], "radius": 9, "grund": "Spærrelinje frem mod hajtænder på en vej, der mangler i vejfilen."},
-  {"punkt": [2662, 430], "radius": 10, "grund": "Midterlinje på en vej, der mangler i vejfilen."},
-  {"punkt": [3798, 1667], "radius": 8, "grund": "Sundgårdsvej: midterstriben på en cykelsti, der krydser vejen."}
+  {"punkt": [2677, 396], "radius": 9, "grund": "Spærrelinje frem mod hajtænder på en vej, der mangler i vejfilen."}
  ],
  "linjer": [],
  "maerker": []

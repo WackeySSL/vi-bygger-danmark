@@ -9,7 +9,7 @@ Den korte udgave:
 3. **Vejreglerne bestemmer formen.** I byen er en midterlinje 10 cm bred med 2,5 m streg og 5 m mellemrum. Det ved vi, så det tegner vi, i stedet for at tegne en udtværet plet af efter fotoet.
 4. **Det, vi ikke kan genkende, tegnes, som det er målt.** Pile, cykelsymboler og spærreflader bliver stående som pletter. Biler, tagkanter og solpletter sorteres fra.
 5. **Læg altid resultatet oven på fotoet, før du tror på det.** Det har fundet fejl hos os hver gang, også nogle, som ingen tal havde vist.
-6. **En vej og et fortov holder ikke op midt i det hele.** Ser noget mærkeligt ud, og kan fotoet ikke give svaret, så se længere frem fra begge sider. Er det ens på begge sider, så fortsætter det imellem, og det skal samle sig pænt.
+6. **En vej og et fortov holder ikke op midt i det hele.** Ser noget mærkeligt ud, så se først efter på skråfotos fra siden. Kan de heller ikke give svaret, så se længere frem fra begge sider. Er det ens på begge sider, så fortsætter det imellem, og det skal samle sig pænt.
 7. **Mål, før du retter i en regel.** Se på ét foto ad gangen og på lysets tal. Afsnittet "Det lærte vi" viser hvorfor.
 
 ## Hvad vi bygger på
@@ -38,6 +38,7 @@ Området skal være hentet og målt først, som der står i [OPSKRIFT.md](OPSKRI
 ```bash
 python data/vejting.py horsens stensballe                          # heller, riste, bump og fortovets slags, cirka et minut
 python data/striber.py horsens stensballe --noegle ~/noegle.txt    # striberne, cirka 5-10 minutter første gang
+python data/vejskraa.py horsens stensballe --noegle ~/noegle.txt   # ser efter fra siden, hvor de andre er i tvivl, cirka 6-10 minutter
 python data/byg.py horsens                                         # bygger kortet
 python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # lægger resultatet oven på fotoet
 ```
@@ -46,8 +47,9 @@ python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # l�
 |---|---|---|
 | `vejting.py` | statens kort og luftfotoet | `data/veje/<område>_ting.json` |
 | `striber.py` | de lodrette fotos og de hvide pletter fra `maerker.py` | `data/veje/<område>_striber.json` |
+| `vejskraa.py` | fotos oppefra og fra fire sider, `_ting.json` og de hvide pletter | `data/veje/<område>_skraa.json` |
 | dig | det, du kan se er forkert | `data/veje/<område>_ret.json` |
-| `byg.py` med `vejflader.py` | alle tre filer | `side/<by>.json` |
+| `byg.py` med `vejflader.py` | alle fire filer | `side/<by>.json` |
 | `vejtjek.py` | de tre filer og fotoet | et billede med det tegnede oven på fotoet |
 | `vejlup.py` | fotoet og de rå målinger | ét sted set helt tæt på |
 
@@ -91,10 +93,21 @@ Hvide striber på kørebanen tælles ikke med i kørebanens farve. Lysheden svin
 - Ligger der fortov på begge sider, og er hullet højst 75 m, fortsætter fortovet igennem med samme bredde og samme slags.
 - Munder en sti eller en grusvej ud i hullet, bliver det stående.
 - Huse skæres fra.
+- Viser skråfotos belægning i hullet, må det være op til 150 m. Viser de græs hele vejen, og er hullet over 12 m, er det rigtigt græs og bliver stående.
 
-Det samme gælder slagsen: et stykke målt som græs mellem to stykker fortov får naboens slags. I Stensballe blev 108 steder lukket, 692 m i alt. Seks huller står tilbage, ved hjørner og lange rabatter.
+Det samme gælder slagsen: et stykke målt som græs mellem to stykker fortov får naboens slags. I Stensballe blev 109 steder lukket, 811 m i alt.
 
 Fortovet hælder fra kantstenens top (10 cm) ned til 3,5 cm ved skellet, så det møder haven uden en kant.
+
+### Når fotoet oppefra er i tvivl: se fra siden
+`vejskraa.py` tager op til 11 fotos af hvert tvivlssted, tre oppefra og to fra hver af de fire sider, og lægger dem fladt ned på jorden. Det, der ligger på jorden, lander samme sted på alle fotos. Det, der rager op, flytter sig: trækroner, biler og tage.
+
+- **Fortov eller græs?** Mindst to fotos skal vise en jævn belægning på fortovets plads. Så er det fortov, også selv om et træ skjuler det på de andre. Viser tre ud af fire fotos grønt, og viser ingen belægning, er det græs. Ellers er svaret "ved ikke", og så fortsætter det fra begge sider.
+- **Maling eller ikke?** En plet skal være lysere end asfalten rundt om på mindst 70 % af de fotos, der kan se stedet. Er den det på under 40 %, er det en bil, en solplet eller blade, og den fjernes.
+- Skygge bruges ikke. Et foto, hvor stedet ligger i skygge, tæller ikke med.
+- Lyst grus og fliser ligger også fast. Derfor skal pletten også have form som maling: en lang smal streg, en firkant på række med andre eller en spærreflade.
+
+Vi prøvede det på steder, hvor svaret var kendt. Af 110 målte fortove fandt det 80, sagde "ved ikke" om 20 og tog fejl af 10. Belægning er ikke altid et fortov: på 110 steder uden fortov i kortet svarede det "belægning" 27 gange, for eksempel ved indkørsler og grus. Derfor lukkes et hul kun, når der er fortov på begge sider. Af den maling, der passede med reglerne, lå 95 % fast. Resten viste sig næsten alle at være de mørke felter mellem stregerne, altså ikke maling. I Stensballe fandt det et fortov på 119 m langs vandet, som mangler i statens kort, og det fjernede 72 falske pletter.
 
 ### Striber på langs: sådan måles de
 Hver vej rulles ud langs sin midterlinje på de lodrette fotos, så en stribe på langs bliver en vandret linje. Dér måles, hvor linjen ligger på tværs, og om den er ubrudt eller har streger i fast takt. I sving skæres midterlinjens hjørner af først, ellers slår striben små buer i det udrullede foto.
@@ -199,11 +212,13 @@ De pletter, der ikke blev til en linje eller et mærke, tegnes, som de er målt.
 | på et hus, eller ved siden af vejen og ikke ved en afmærket cykelsti | fjernes |
 | en hel, bred flade (over 1 m på begge led) på vejen eller en p-plads | fjernes. Det er en bil, en tagkant eller en indkørsel i sol |
 | på en mindre vej, over 14 m fra en stor vej | fjernes, medmindre den er en lang, smal streg, en af mindst tre ens streger på række, tæt på et fodgængerfelt, tern eller hajtænder, eller omgivet af mindst fire andre pletter, der er beholdt |
+| flytter sig fra foto til foto | fjernes |
+| ligger fast på alle fotos og har form som maling | tegnes, også på en mindre vej |
 | resten | tegnes, som den er målt |
 
 **Spærreflader** er målt som én stor plet med hele yderkanten. `striber.py` måler de mørke felter mellem stregerne på fotoet (`felter` i filen), og de skæres ud, før pletterne sorteres. Ellers bliver fladen hvid over det hele og ligner en bil.
 
-Af 4071 målte pletter er 764 tilbage som pletter i Stensballe. Resten er blevet til rigtige linjer og mærker eller er sorteret fra.
+Af 4071 målte pletter er 768 tilbage som pletter i Stensballe. Resten er blevet til rigtige linjer og mærker eller er sorteret fra.
 
 ## Filerne
 
@@ -241,6 +256,15 @@ Alle tal er kortets meter: x mod øst og y mod nord fra byens midte. Riste og ma
 - `tand`: `spids` er den retning, spidsen peger.
 - `felter` er de mørke felter mellem stregerne i spærreflader.
 
+### `data/veje/<område>_skraa.json`
+```json
+{"fortov":  [[x, y, "b", 4.5]],
+ "huller":  [[x, y, "g", null]],
+ "pletter": [[x, y, 0.91, 11, 5, 1.24]]}
+```
+- `fortov` er de punkter fra `_ting.json`, der var i tvivl, og `huller` er steder, hvor fortovet mangler: `b` belægning, `g` græs eller `?` ved ikke, og hvor meget lysere belægningen er end kørebanen.
+- `pletter`: hvor stor en del af fotoene der viser pletten, hvor mange fotos der kan se stedet, fra hvor mange retninger, og plettens størrelse i m².
+
 ### `data/veje/<område>_ret.json`: rettelser i hånden
 De to filer ovenfor skrives forfra, hver gang scriptene kører. Rettelser skrives derfor i deres egen fil, som lægges oven på:
 ```json
@@ -255,7 +279,7 @@ De to filer ovenfor skrives forfra, hver gang scriptene kører. Rettelser skrive
 - `behold` beholder målte pletter i omkredsen, også når de ellers ville blive sorteret fra.
 - `linjer` og `maerker` skrives i samme form som i stribe-filen.
 
-Eksemplet under `behold` er fra Stensballe, som har én `fjern` og syv `behold`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
+Eksemplet under `behold` er fra Stensballe, som har én `fjern` og fem `behold`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
 
 ### På siden
 `byg.py` pakker kantstenene i `kant` for hvert målt område: linjer delt i felter på 125 m med slags, punkter, fortovets bredde og kantstenens højde. `side/by.js` bygger kantsten, fortov og striber som rigtige flader inden for 250 m fra den, der ser (120 m på små skærme). Længere væk er de malet i jordens billede. Det koster næsten ingenting: nede på gaden blev det til under 10 tusind trekanter mere ud af 1-2 millioner, og tiden pr. billede var den samme før og efter. `B.løft(x, y)` siger, hvor meget fortovet er hævet i et punkt, så den, der går, kommer op på fortovet.
@@ -299,8 +323,8 @@ python data/vejlup.py horsens stensballe langs  5064 1806 --noegle ~/noegle.txt 
 ### Byg og gå en tur
 Kør så `byg.py`, og læs tre linjer i det, den skriver:
 ```
-striber efter reglerne 3167 flader i 452 ting; målte pletter tilbage 764 af 4071
-kantsten 496 stykker 30.0 km, heraf med fliser 10.3 asfalt 19.1 sænket ved indkørsler 4.4 rabat 0.5 heller 28
+striber efter reglerne 3167 flader i 452 ting; målte pletter tilbage 768 af 4071
+kantsten 516 stykker 30.4 km, heraf med fliser 10.4 asfalt 19.4 sænket ved indkørsler 4.5 rabat 0.2 heller 28
 stammer på stier: flyttet til kanten 3307 fjernet 631 tilbage på en sti 0
 ```
 Tallene er fra Stensballe. Den sidste linje skal ende på 0: ingen træer står på en sti.
@@ -329,7 +353,7 @@ Hver af de her kostede en omgang. Læs dem, før du retter i en regel.
 
 Det her er ikke løst endnu. Tag gerne fat:
 
-- **Skråfotos på tvivlssteder.** Scriptene bruger i dag kun de lodrette fotos til vejene. Lagt ned på jorden viser skråfotos fra de fire sider tit det, en trækrone skjuler oppefra: kronen flytter sig fra foto til foto, mens kantsten og maling bliver liggende. Biler flytter sig også, og skygger gør, når fotos er taget på forskellige tidspunkter. Prøvet på seks steder i hånden: to steder viste de en kant, der var skjult oppefra, og et sted viste de, at der virkelig er græs. Tanken er at hente dem dér, hvor scriptet er i tvivl, og først gætte ud fra begge sider, når ingen af fotoene kan se jorden.
+- **Skråfotos til resten.** `vejskraa.py` ser kun på fortove og pletter. Det samme kan bruges til tern og striber under træer. Af de 375 fortovspunkter i tvivl er 242 stadig "ved ikke", fordi træet dækker fra alle sider, eller stedet ligger i skygge.
 - **Fortovets slags er et skøn.** Fliser og asfalt kan ikke altid skelnes på farven. Måske kan de to rækker fliser med brosten imellem ses som striber langs kantstenen på de lodrette fotos.
 - **Cykelsti mellem kantsten og fortov** tegnes som fortov.
 - **Ubrudt linje med en punkteret ved siden af** (Q 41/44 og Q 42/44) findes ikke. Den tegnes som én linje eller som to ubrudte.
@@ -337,6 +361,7 @@ Det her er ikke løst endnu. Tag gerne fat:
 - **Tern ved bump, som ikke er i statens kort,** tegnes som pletter og kræver `behold`.
 - **Huller i fortovet ved hjørner** og huller over 75 m lukkes ikke.
 - **En stribe, der deles af et bump,** kan blive målt som streger.
+- **Den store vej langs vandet mod vest** (omkring 2780, 620) er kun halvt tegnet: en del af kørebanen står som græs og fliser.
 - **Vejfilen for Stensballe begynder 190 m inde i området mod vest.** Vejene dér har asfalt og pletter, men ingen striber efter reglerne.
 - **Huller i en ubrudt linje** under træer og biler lukkes ikke. I en rundkørsel ligger den inderste linje derfor i stykker.
 - **Korte stykker midterlinje** med kun to streger (mellem et kryds og et fodgængerfelt) genkendes ikke. De tegnes som pletter, hvis malingen kan ses.

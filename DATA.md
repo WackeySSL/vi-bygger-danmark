@@ -100,9 +100,10 @@ I `data/veje/<område>.json` ligger vejene som midterlinjer i meter fra byens mi
 
 `data/tegn.py` lægger linjerne midt mellem de opmålte vejkanter, og `data/vejflader.py` laver dem til flader med kantsten og fortov. `data/vejhoejde.py` giver vejene en jævn højde på langs og gør dem flade på tværs, så de ikke følger hver lille bule i terrænet.
 
-Kantsten, fortovets slags og striber ligger i tre filer ved siden af, som laves efter [opskriften for veje](data/VEJE.md):
+Kantsten, fortovets slags og striber ligger i fire filer ved siden af, som laves efter [opskriften for veje](data/VEJE.md):
 - `data/veje/<område>_ting.json`: heller, riste, master og foden af bump fra statens kort, og fortovets slags (fliser, asfalt eller græs) for hver 6 meter, målt på luftfotoet. Laves af `data/vejting.py`
 - `data/veje/<område>_striber.json`: striberne, genkendt og sat på reglernes mål: linjer på langs med bredde og takt, fodgængerfelter, tern ved bump og hajtænder. Laves af `data/striber.py`
+- `data/veje/<område>_skraa.json`: svar fra skråfotos dér, hvor de andre målinger er i tvivl. Laves af `data/vejskraa.py`
 - `data/veje/<område>_ret.json`: rettelser lavet i hånden. De lægges oven på de to andre filer og overlever, at scriptene køres igen
 
 **Det er ikke sikkert:** fortovets slags er et skøn ud fra farven. Striber, der ikke kan genkendes (pile, symboler og spærreflader), tegnes, som de er målt på fotoet.

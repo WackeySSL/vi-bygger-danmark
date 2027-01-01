@@ -98,14 +98,33 @@ def med_huller(pl):   # en spærreflade er målt som en yderkant og en kant om h
     return [e for i,e in ud if i not in inde and not e.is_empty]
 def form(e):   # en plets længde, bredde, retning, og hvor meget den fylder af sin firkant
     q=np.array(e.minimum_rotated_rectangle.exterior.coords); a,b=q[1]-q[0],q[2]-q[1]; la,lb=np.hypot(*a),np.hypot(*b); fy=e.area/max(la*lb,1e-9); return (la,lb,a/max(la,1e-9),fy) if la>=lb else (lb,la,b/max(lb,1e-9),fy)
-def ikke_maling(pl,g,pladser,huse,fod,veje=(),behold=None):   # målte hvide pletter, der ikke kan være maling. Alle pletter fra Stensballe er set efter på fotoet i grupper: det er hvide biler, tagkanter, terrasser, blomster og lyse blade
+def ikke_maling(pl,g,pladser,huse,fod,veje=(),behold=None,fast=None):   # målte hvide pletter, der ikke kan være maling. Alle pletter fra Stensballe er set efter på fotoet i grupper: det er hvide biler, tagkanter, terrasser, blomster og lyse blade
     HT=STRtree(list(huse)) if len(huse) else None; A=g['asfalt'].buffer(.3); prepare(A); S=g['sti'].buffer(.4) if 'sti' in g else Polygon(); prepare(S); FT=STRtree(fod) if fod else None; PT=STRtree(pl); FO={id(e):form(e) for e in pl}; VL=[(v,LineString(v['linje'])) for v in veje if 'asfalt' in v]; VT=STRtree([l for _,l in VL]) if VL else None; STOR=[l for v,l in VL if str(v['type']).split('_')[0] in('trunk','primary','secondary','tertiary')]; VS=STRtree(STOR) if STOR else None; tal=collections.Counter(); ud=[]; enlig=[]; god=[]
+    ST={}
+    if fast:   # vejskraa.py har set efter på fotos fra alle sider: maling ligger fast, mens biler, solpletter og blade flytter sig. Pletten findes igen på sin plads og sin størrelse, for i en spærreflade ligger der mange inden i hinanden
+        QT=STRtree([Point(q[0],q[1]) for q in fast])
+        for e in pl:
+            ar=sum(Polygon(q.exterior).area for q in poly(e)); k=[q for q in (fast[z] for z in QT.query(e.centroid,predicate='dwithin',distance=1.5)) if .7<q[5]/max(ar,1e-6)<1.4]
+            if k: q=min(k,key=lambda q:e.centroid.distance(Point(q[0],q[1]))); ST[id(e)]=None if q[3]<3 or q[4]<2 else 'fast' if q[2]>=.7 else 'flytter' if q[2]<.4 else None
+    def som_maling(e):   # lyst grus og fliser ligger også fast. En plet, der ligger fast, er kun maling, når den også har form som maling
+        b,a,u,fy=FO[id(e)]; c=np.array(e.centroid.coords[0])
+        if len(getattr(e,'interiors',()))>1 or b>3 and a<.6 and e.area/b<.36 or fy>.8 and b>.8 and a<.6: return True
+        lige_=lambda n,tol:sum(abs(p[0]*q[1]-p[1]*q[0])/max(np.hypot(*(p-q)),1e-6)<tol for x,p in enumerate(n) for q in n[:x])
+        if b>.8 and .6<e.area<4:   # vinkelstregerne i en spærreflade, målt hver for sig: mindst tre omtrent lige store på række
+            n=[np.array(pl[z].centroid.coords[0])-c for z in PT.query(e.centroid.buffer(6),predicate='intersects') if pl[z] is not e and ST.get(id(pl[z]))=='fast' and .4<pl[z].area/e.area<2.5]
+            if lige_(n,.35)>=1: return True
+        if fy<.75: return False
+        n=[np.array(pl[z].centroid.coords[0])-c for z in PT.query(e.centroid.buffer(4),predicate='intersects') if pl[z] is not e and ST.get(id(pl[z]))=='fast' and FO[id(pl[z])][3]>.75]
+        return lige_(n,.12)>=2   # hajtænder og små firkanter: mindst tre på en lige række
     for e in pl:
-        c=e.centroid; r=None
+        c=e.centroid; r=None; st=None
+        st=ST.get(id(e))
         if behold is not None and behold.contains(c): ud.append(e); continue
         if HT is not None and sum(e.intersection(huse[i]).area for i in HT.query(e))>.3*e.area: r='på et hus'
         elif A.contains(c):   # på vejen: streger, pile og skravering er højst 0,8 m brede. Er der en tæt flade på over en meter, er det en bil
-            if not e.buffer(-.5).is_empty: r='bred flade på vejen (bil)'
+            if not e.buffer(-.5).is_empty and not(st=='fast' and len(getattr(e,'interiors',()))>1): r='bred flade på vejen (bil)'
+            elif st=='flytter': r='flytter sig fra foto til foto'
+            elif st=='fast' and som_maling(e): pass
             elif VT is not None and not(VS is not None and len(VS.query(c.buffer(14),predicate='intersects'))):   # på små veje er der kun maling ved bump, hajtænder og p-båse: enten tæt på et genkendt mærke eller en lang, smal streg
                 b,a,u,fy=FO[id(e)]; ens=[FO[id(pl[z])] for z in PT.query(c.buffer(9),predicate='intersects') if pl[z] is not e]
                 raekke=b>.8 and a<.9 and fy>.8 and sum(1 for b2,a2,u2,f2 in ens if f2>.8 and .65<b2/b<1.55 and abs(u@u2)>.965)>=2   # streger på række: mindst tre ens i samme retning
@@ -140,9 +159,10 @@ def gering(p,lukket=False):   # normalen til venstre i hvert punkt, og hvor mege
 def flertal(k,s,r=7.5):   # hver plads får den værdi, de fleste har inden for r meter
     return np.array([np.bincount(k[np.abs(s-x)<=r],minlength=4).argmax() for x in s])
 HUL=75   # meter: så langt et hul i et fortov kan være og stadig blive lukket
-def luk_huller(A,F,huse=(),andet=None):   # et fortov holder ikke op og begynder igen midt på en lige vej. Mangler der et stykke i kortet, ses der 10 m frem fra begge sider: ligger der fortov langs den samme lige kant, fortsætter det hen over hullet med samme bredde. Huller under 12 m lukkes også i et sving. andet: stier og grusveje. Munder en af dem ud i hullet, skal det være der
+def luk_huller(A,F,huse=(),andet=None,set_=()):   # et fortov holder ikke op og begynder igen midt på en lige vej. Mangler der et stykke i kortet, ses der 10 m frem fra begge sider: ligger der fortov langs den samme lige kant, fortsætter det hen over hullet med samme bredde. Huller under 12 m lukkes også i et sving. andet: stier og grusveje. Munder en af dem ud i hullet, skal det være der
     FP=poly(F); hus=unary_union(list(huse)).buffer(.3) if len(huse) else Polygon(); ny=[]; n_=0
     if not FP: return F,0,0
+    SP=STRtree([Point(q[0],q[1]) for q in set_]) if len(set_) else None   # set_: det, skråfotos viser i hullerne (vejskraa.py)
     Fb=F.buffer(.1); prepare(Fb); FT=STRtree(FP)
     for a in poly(A):
         for r in(a.exterior,*a.interiors):
@@ -152,9 +172,11 @@ def luk_huller(A,F,huse=(),andet=None):   # et fortov holder ikke op og begynder
             if har.all() or not har.any(): continue
             o=int(np.flatnonzero(har)[0]); p=np.roll(p,-o,0); har=np.roll(har,-o); e=np.flatnonzero(np.diff(np.r_[1,har.astype(int),1]))
             for i,j in zip(e[::2],e[1::2]):
-                lg=(j-i)*L/N; q=p[np.arange(i-20,j+20)%N]; u=q[-21]-q[20]; ll=np.hypot(*u)   # 20 skridt = 10 m fortov til hver side
+                lg=(j-i)*L/N; sv=[set_[k][2] for k in SP.query(LineString(p[np.arange(i,j+1)%N]),predicate='dwithin',distance=2)] if SP is not None else []; bel_=len(sv)>0 and sv.count('b')>=.5*len(sv)
+                if lg>12 and len(sv)>1 and sv.count('g')>=.7*len(sv): continue   # fotos fra alle sider viser græs hele vejen: så er det græs
+                q=p[np.arange(i-20,j+20)%N]; u=q[-21]-q[20]; ll=np.hypot(*u)   # 20 skridt = 10 m fortov til hver side
                 kort=lg<=12; fr=6 if kort else 20
-                if lg>HUL or ll<(.6 if kort else .9)*lg or not(har[np.arange(i-fr,i)%N].mean()>.9 and har[np.arange(j,j+fr)%N].mean()>.9): continue
+                if lg>(2*HUL if bel_ else HUL) or ll<(.6 if kort else .9)*lg or not(har[np.arange(i-fr,i)%N].mean()>.9 and har[np.arange(j,j+fr)%N].mean()>.9): continue
                 ret=[(b-a_)/max(np.hypot(*(b-a_)),1e-6) for a_,b in((q[20-fr],q[19]),(q[20],q[-21]),(q[-20],q[-21+fr]))]
                 if not kort and min(ret[0]@ret[1],ret[1]@ret[2])<.94 or not kort and ret[0]@ret[2]<.9: continue   # et hjørne: her drejer fortovet ned ad en anden vej (20 grader for hver side, 26 i alt: en blød kurve må gerne)
                 w=[]; side=0
@@ -232,6 +254,12 @@ def klip_linje(l,F):   # en linje på langs uden det, der ligger inde i fladen F
         if l.get('stribe'): d['fase']=round(float((l.get('fase',0)-g.project(Point(e.coords[0])))%(l['stribe']+l['mellemrum'])),2)
         ud.append(d)
     return ud
+def fra_siden(ting,skraa):   # fortovets slags dér, hvor de lodrette fotos var i tvivl, afgjort af vejskraa.py. Ser to fotos belægning, er det fortov; ellers er det enten græs eller ukendt (som det nærmeste, der kunne måles)
+    if not ting or not skraa or not skraa.get('fortov'): return ting
+    sv={(q[0],q[1]):q for q in skraa['fortov']}; ny=[]
+    for q in ting.get('fortov',[]):
+        s=sv.get((q[0],q[1])) if q[2] in 'g?' else None; ny.append(q if s is None else [q[0],q[1],{'g':'g','?':'?'}.get(s[2],'?' if s[3] is None else 'a' if s[3]<3 else 'f')])
+    return {**ting,'fortov':ny}
 def rettet(ting,striber,ret):   # rettelser lavet i hånden (data/veje/<område>_ret.json) lægges oven på det målte. De overlever, at vejting.py og striber.py køres igen
     ting=dict(ting or {}); ret=ret or {}
     if ret.get('fortov'):   # fortovets slags i en omkreds: f = fliser, a = asfalt, g = græs
@@ -246,18 +274,18 @@ def rettet(ting,striber,ret):   # rettelser lavet i hånden (data/veje/<område>
     if striber is not None and (ret.get('linjer') or ret.get('maerker') or not fr.is_empty):   # striber, der ikke findes, fjernes i en omkreds; striber, der mangler, skrives ind i samme form som i <område>_striber.json
         striber={**striber,'linjer':[e for l in striber.get('linjer',[]) for e in (klip_linje(l,fr) if not fr.is_empty else [l])]+ret.get('linjer',[]),'maerker':[q for q in striber.get('maerker',[]) if fr.is_empty or not unary_union(stribe_maerke(q)).intersects(fr)]+ret.get('maerker',[])}
     return ting,striber,fj
-def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=None,ret=None):   # lagene delt i felter på 125 meter, klar til siden. m: den målte jord. Resten er til at finde haverne: huse, boligområder og parker, og det, der ikke er have (marker, skov, strand)
-    ting,striber,fj=rettet(ting,striber,ret); x0,y0,br=m['felt']; f=lambda r:np.array(r).reshape(-1,2); g=lag(veje); P=lambda r:make_valid(Polygon(f(r[0]),[f(q) for q in r[1:]])); g.update({k:unary_union([P(r) for r in m['vejnet'][k]]) for k in m.get('vejnet',{})}); 
+def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=None,ret=None,skraa=None):   # lagene delt i felter på 125 meter, klar til siden. m: den målte jord. Resten er til at finde haverne: huse, boligområder og parker, og det, der ikke er have (marker, skov, strand)
+    skraa=skraa or {}; ting,striber,fj=rettet(fra_siden(ting,skraa),striber,ret); x0,y0,br=m['felt']; f=lambda r:np.array(r).reshape(-1,2); g=lag(veje); P=lambda r:make_valid(Polygon(f(r[0]),[f(q) for q in r[1:]])); g.update({k:unary_union([P(r) for r in m['vejnet'][k]]) for k in m.get('vejnet',{})}); 
     if m.get('vejnet'):   # de målte kanter rettes ud, før hjørnerne rundes. Kørebanen bestemmer: det, den giver fra sig, går til fortovet ved siden af
         A0,F0=g['asfalt'],g['fortov']; A1=lige(A0); g.update({k:lige(g[k]).difference(A1) for k in m['vejnet'] if k not in('asfalt','fortov')}); g['asfalt']=A1; g['fortov']=unary_union([lige(F0),A0.difference(A1).intersection(F0.buffer(.25))]).difference(A1)
-        g.update(paent({k:g[k] for k in m['vejnet']},veje,huse)); g['fortov'],n1,n2=luk_huller(g['asfalt'],g['fortov'],huse,unary_union([g[k] for k in('sti','stigrus','vejgrus') if k in g])); P0('huller i fortovet lukket',n1,'steder,',round(n2),'m')
+        g.update(paent({k:g[k] for k in m['vejnet']},veje,huse)); g['fortov'],n1,n2=luk_huller(g['asfalt'],g['fortov'],huse,unary_union([g[k] for k in('sti','stigrus','vejgrus') if k in g]),skraa.get('huller',())); P0('huller i fortovet lukket',n1,'steder,',round(n2),'m')
         g.update({k:g[k].difference(g['fortov']) for k in m['vejnet'] if k not in('asfalt','fortov')})
     if m.get('maerker'):   # målte striber afløser de skønnede. Det, striber.py har genkendt, tegnes efter reglerne; resten tegnes, som det er målt
         q=unary_union([box(a,b,a+c,b+d) for a,b,c,d in m['maerker_felt']]); pl=[e for e in (make_valid(Polygon(f(r))) for r in m['maerker']) if fj.is_empty or not e.intersects(fj)]; R=efter_reglen(striber) if striber else []; fod=[e for _,e in R if not e.is_empty]
         pl=med_huller(pl); hl=[make_valid(Polygon(f(r))) for r in (striber or {}).get('felter',[])]
         if hl: HL=STRtree(hl); pl=[make_valid(e.difference(unary_union([hl[i] for i in k]))) if len(k:=HL.query(e,predicate='intersects')) and e.area>3 else e for e in pl]; pl=[e for e in pl if not e.is_empty]
         if fod: FT=STRtree(fod); pl=[e for e in pl if sum(e.intersection(fod[i]).area for i in FT.query(e))<.5*e.area]
-        pl,nej=ikke_maling(pl,g,unary_union([P(r) for k,*r in m.get('belaegning',[]) if k=='moerk']),list(huse),fod,veje,unary_union([Point(r['punkt']).buffer(r.get('radius',5)) for r in (ret or {}).get('behold',[])]) if (ret or {}).get('behold') else None); P0('pletter, der ikke er maling:',nej)
+        pl,nej=ikke_maling(pl,g,unary_union([P(r) for k,*r in m.get('belaegning',[]) if k=='moerk']),list(huse),fod,veje,unary_union([Point(r['punkt']).buffer(r.get('radius',5)) for r in (ret or {}).get('behold',[])]) if (ret or {}).get('behold') else None,skraa.get('pletter')); P0('pletter, der ikke er maling:',nej)
         g['striber']=unary_union([g['striber'].difference(q),*pl,*(e for l,_ in R for e in l)]); P0('striber efter reglerne',sum(len(l) for l,_ in R),'flader i',len(R),'ting; målte pletter tilbage',len(pl),'af',len(m['maerker']))
     mk=unary_union([P(r) for k,*r in m.get('belaegning',[]) if k=='moerk'])   # store p-pladser med mørk asfalt: båsene er også striber, og stumper af sti og fortov inde på pladsen tegnes ikke
     if not mk.is_empty:   # stumperne er skåret ud af pladsen som smalle kiler. De fyldes med asfalt, og stien slutter ved pladsens kant
