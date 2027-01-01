@@ -176,12 +176,14 @@ for e in L+V:
     if t.get('surface') in('artificial_turf',): kl=13
     A.append((kl,f.intersection(VIS)))
 A+=[(19,p.buffer(0).intersection(VIS)) for p in PL if p.intersects(VIS)]
+for fn in CF.get('maalt_jord',[]):   # belægning, nogen har set på fotoet (data/veje/<område>_ret.json). Her gælder den uden for det målte felt; inden for lægges den sammen med den målte belægning længere nede
+    if os.path.exists(f'{HER}/veje/{fn}_ret.json'): A+=[(19,Polygon(r['omrids'],r.get('huller',[])).buffer(0)) for r in json.load(open(f'{HER}/veje/{fn}_ret.json',encoding='utf8')).get('belaegning',[])]
 A.sort(key=lambda a:-a[1].area); ah,ac=[],[]
 for kl,f in A:
     f=f.simplify(.5 if f.area<3000 else 1.2)
     for p in dele(f):
         if p.area<30: continue
-        rs=[p.exterior,*[r for r in p.interiors if Polygon(r).area>40]]; ah+=[kl,len(rs)]+[len(r.coords)-1 for r in rs]
+        rs=[p.exterior,*[r for r in p.interiors if Polygon(r).area>(10 if kl==19 else 40)]]; ah+=[kl,len(rs)]+[len(r.coords)-1 for r in rs]
         for r in rs: ac+=[round((v-o)*Q) for c in r.coords[:-1] for v,o in zip(c,(X0,Y0))]
 ud['AREAL']=dict(h=enc(np.array(ah,'<u2')),c=enc(np.diff(np.array(ac,'<i4').reshape(-1,2),axis=0,prepend=0).astype('<i2').T)); P0('arealer',len(A),len(ac)//2,'punkter',len(ud['AREAL']['c'])//1024,'KB')
 ZONE={k:[f for kl,f in A if kl==k] for k in(10,11,14,16)}; ZT={k:STRtree(v) for k,v in ZONE.items()}
@@ -274,10 +276,12 @@ for fn in CF.get('maalte_huse',[]):   # kviste (kviste.py) og åbne carporte (ca
 def maalte(m,stil,nr=None):
     laest=DETALJER.get(nr)
     usete=bool(laest) and not any(q.get('aabninger') or q.get('stolper') for q in laest['dele'].values()) and sum(Polygon(list(zip(q['p'][::2],q['p'][1::2]))).area for q in m['dele'])/100>=100   # et stort hus, hvor ingen vægge kunne læses (skygge, udhæng, træer): væggene får skønnede vinduer
+    TG=detaljer.tegltage(m['dele'],laest['dele']) if laest else {}
     for j,d in enumerate(m['dele']):
         lx=laest and laest['dele'].get(str(j))
         if lx and lx.get('udgaar'): continue
         if lx: d={**d,'mur':lx.get('farve') or detaljer.MUR.get(lx.get('mur'),d.get('mur',m['mur']))}
+        if j in TG: d={**d,'f':TG[j]}
         if str(j) in MURE.get(nr,{}): d={**d,'mur':MURE[nr][str(j)]}
         p=[(x/10,y/10) for x,y in zip(d['p'][::2],d['p'][1::2])]; t=TAGE[d['t']]; ev=d['e']/10 if 'e' in d else max(1.7,d['z']/10-float(np.mean(Hj(*zip(*p))))); del_(p,d['stil'] if 'stil' in d else stil if Polygon(p).area>=30 or stil!=0 else 5,t,ev,d.get('r',0)/10,farve(d.get('mur',m['mur']),PALM),farve(d['f']),0 if lx else TAGK.get(nr,{}).get(str(j),0))
         if lx: DET[len(bh)-1]={**detaljer.kort(laest,lx),**({'u':1} if usete else {})}   # vinduer, døre og tag, som er læst på skråfoto
@@ -380,6 +384,8 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
                 if not e.intersects(om): ny.append([k,*q]); continue
                 ny+=[[k,*[np.round(np.array(c.coords)[:-1],2).ravel().tolist() for c in(p.exterior,*p.interiors)]] for p in vejflader.poly(e.difference(om)) if p.area>2]
             m['belaegning']=ny
+        for r in json.load(open(f'{HER}/veje/{fn}_ret.json',encoding='utf8')).get('belaegning',[]):   # belægning, luftfotoet ikke viste, fx i en skygget gård. huller: bede
+            m['belaegning'].append([r['slags'],[v for p in r['omrids'] for v in p],*[[v for p in h for v in p] for h in r.get('huller',[])]])
     x0,y0,br=m['felt']; rm=box(x0-40,y0-40,x0+br+40,y0+br+40); bt=STRtree([Polygon(np.array(b[1]).reshape(-1,2)).buffer(0) for b in m.get('belaegning',[])]) if m.get('belaegning') else None
     ap=f'{HER}/felter/{fn}_asfalt.json'   # store flader med mørk asfalt (asfalt.py) får deres egen klasse
     if bt is not None and os.path.exists(ap):

@@ -373,11 +373,12 @@ function indeI(h, D, top, mur, quad, f) {
     for (const q of [...D.v.filter(q => q[0] === i && q[5] === 4).sort((p, q) => p[1] - q[1]), [0, L - .1, 0, 0]]) { if (q[1] - x > .05) quad(pt(q[1], B0), pt(x, B0), pt(x, y1), pt(q[1], y1), m, c, u0, x5); x = Math.max(x, q[1] + q[3]); } }
   if (n === 4) { quad(...[3, 2, 1, 0].map(i => [p[i][0], y1, -p[i][1]]), [0, -1, 0], f.set('#8f887c').clone(), u0, x5); quad(...p.map(q => [q[0], B.H(q[0], q[1]) + .07, -q[1]]), [0, 1, 0], f.set('#6e6c68').clone(), u0, x5); } // loft og gulv: der er mørkere under taget
 }
-// altaner og baldakiner foran væggen: D.a = [side, venstre kant, bund, bredde, højde, dybde, 0 = altan, 1 = baldakin, farve]
+// altaner og baldakiner foran væggen: D.a = [side, venstre kant, bund, bredde, højde, dybde, 0 = altan, 1 = baldakin, 2 = svalegang, farve]
 function foranVæg(h, D, quad, boks, f) {
   for (const [i, x, y, w, hø, d, ty, fv] of D.a) { const a = h.p[i], b = h.p[(i + 1) % h.p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, r = Math.atan2(uy, ux), c = f.set(fv).clone(), g = h.g, P = (s, ud) => [a[0] + ux * s + uy * ud, a[1] + uy * s - ux * ud];
     const k = (s, ud, bw, bd, z0, z1, c) => { const q = P(s, ud); boks(q[0], q[1], bw, bd, g + z0, g + z1, r, c); }, m = x + w / 2, n = [[x, 0], [x, d], [x + w, d], [x + w, 0]].map(q => { const p = P(...q); return [p[0], g + y, -p[1]]; });
-    if (ty) k(m, d / 2, w, d, y, y + hø, c); else { k(m, d / 2, w, d, y, y + .16, f.set('#b4b3ae').clone()); k(m, d - .04, w, .08, y, y + hø, c); for (const s of [x + .04, x + w - .04]) k(s, d / 2, .08, d, y, y + hø, c); }
+    if (ty === 2) { k(m, d / 2, w, d, y - .22, y, f.set('#b9b7b0').clone()); if (hø < .5) continue; for (let q = .12; q < hø - .1; q += .2) k(m, d - .05, w, .04, y + q, y + q + .05, c); k(m, d - .05, w, .1, y + hø - .06, y + hø, f.set('#dad9d4').clone()); const s = Math.max(1, Math.round(w / 6.7)); for (let q = 0; q <= s; q++) { const X = Math.min(x + w - .15, Math.max(x + .15, x + w * q / s)), J = P(X, d - .2), z0 = D.a.reduce((t, o) => o[0] === i && o[6] === 2 && o[2] < y - .1 ? Math.max(t, o[2]) : t, -99); k(X, d - .2, .22, .22, z0 > -99 ? z0 : B.H(J[0], J[1]) - g - .1, y - .2, f.set('#c9c7c1').clone()); } } // søjler ned til gangen nedenunder eller jorden
+    else if (ty) k(m, d / 2, w, d, y, y + hø, c); else { k(m, d / 2, w, d, y, y + .16, f.set('#b4b3ae').clone()); k(m, d - .04, w, .08, y, y + hø, c); for (const s of [x + .04, x + w - .04]) k(s, d / 2, .08, d, y, y + hø, c); }
     quad(...n, [0, -1, 0], f.set('#8f8e8a').clone(), Array(4).fill([0, 9, 1, 99]), [5, 0, 0, 0]); } // undersiden
 }
 // kviste (data/kviste): [tagside, s0, s1, t0, højde over tagkanten, 1 = spidst tag, det spidse tags højde, farve]

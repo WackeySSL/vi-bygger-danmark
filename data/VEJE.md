@@ -368,10 +368,11 @@ De to filer ovenfor skrives forfra, hver gang scriptene kører. Rettelser skrive
 - `fortov` giver alle målepunkter i omkredsen den slags, du skriver.
 - `fjern` fjerner striber og pletter i omkredsen. En linje, der går videre ud af omkredsen, bliver stående dér. Med `"kun": "regel"` fjernes kun det, der er tegnet efter reglerne, og malingen tegnes i stedet, som den er målt.
 - `ikke_belaegning` fjerner belægning inden for et omrids. Nedslidt græs i en hestefold kan ligne grus på fotoet.
+- `belaegning` lægger belægning dér, hvor luftfotoet ikke kunne se den, fx i en skygget gård: `{"slags": "lys", "omrids": [[x, y], ...], "huller": [[[x, y], ...]], "grund": "..."}`. Slags er `graa`, `lys`, `roed` eller `jord`, og huller er bede. Den virker også lige uden for det målte felt, men dér er farven altid lys.
 - `behold` beholder målte pletter i omkredsen, også når de ellers ville blive sorteret fra.
 - `linjer` og `maerker` skrives i samme form som i stribe-filen.
 
-Eksemplet under `behold` er fra Stensballe, som har både `fjern`, `behold`, `ikke_belaegning` og `broer`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
+Eksemplet under `behold` er fra Stensballe, som har både `fjern`, `behold`, `ikke_belaegning`, `belaegning` og `broer`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
 
 ### På siden
 `byg.py` pakker kantstenene i `kant` for hvert målt område: linjer delt i felter på 125 m med slags, punkter, fortovets bredde og kantstenens højde. `side/by.js` bygger kantsten, fortov og striber som rigtige flader inden for 250 m fra den, der ser (120 m på små skærme). Længere væk er de malet i jordens billede. Det koster næsten ingenting: nede på gaden blev det til under 10 tusind trekanter mere ud af 1-2 millioner, og tiden pr. billede var den samme før og efter. `B.løft(x, y)` siger, hvor meget fortovet er hævet i et punkt, så den, der går, kommer op på fortovet.

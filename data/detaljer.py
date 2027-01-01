@@ -4,7 +4,7 @@ MUR=dict(roed='#9c6b5a',gul='#bba27a',brun='#80675a',hvid='#e4e1da',graa='#9b9a9
 RAMME=dict(hvid='#ecebe6',sort='#26282a',graa='#8b8e90',brun='#5b4031',roed='#7e3529')
 MATERIALE=dict(sten=1,puds=2,trae=3); TAG=dict(tegl=1,plader=2,pap=3,staal=4,straa=5,glas=4)
 AABNING=dict(vindue=0,doer=1,glasdoer=2,port=3,aaben=4); PAA_TAGET=dict(skorsten=0,haette=1,ovenlys=2,ventilation=3,lys_haette=4,koeler=5,raekvaerk=6)
-FORAN=dict(altan=0,baldakin=1)
+FORAN=dict(altan=0,baldakin=1,svalegang=2)
 def alle(her,omraader):   # alle læste huse i de målte områder
     ud={}
     for o in omraader:
@@ -58,6 +58,18 @@ def kuloer(M,det):   # målte murfarver (mure.py) holdt op mod den farve, der er
             egne=[t[2] for t in q if t[0]==k and styrke(t[2])>=mid]; f=max(egne or [top],key=styrke); l=sum(f if egne else c)/3; l=ml if l<lo or hvid and not egne else l; ud[k][j]='#'+''.join('%02x'%min(255,round(v*l*3/sum(f))) for v in f); n+=1
     return ud,n
 ind=lambda q:q if q>=.35 else 0   # mindre end 35 cm er ikke til at se: lad væggen stå, hvor taget slutter
+def tegl(c):   # et rødt tegltag uden fotoets grå slør. Skråfotos farver er blege; kortets græs er gjort friskere end fotoets, og uden det samme løft ser røde tage udvaskede ud ved siden af. Løftet vokser jævnt fra brune til røde tage, og farven holdes rød, ellers bliver den orange
+    v=[int(c[i:i+2],16) for i in(1,3,5)]; m=sum(v)/3; op=lambda t,a,b:max(0,min(1,(t-a)/(b-a))); w=op((v[0]-v[2])/m,.06,.18)*op((v[0]-v[1])/m,.01,.06); k=1+.7*w
+    u=[m+(q-m)*k for q in v]; u[1]-=.035*m*w; l=(1-.05*w)*(.2126*v[0]+.7152*v[1]+.0722*v[2])/(.2126*u[0]+.7152*u[1]+.0722*u[2]); return '#'+''.join('%02x'%max(0,min(255,round(q*l))) for q in u)
+def tegltage(dele,laest):   # {del: farve} for husets tegltage. Fløje med næsten samme farve har samme slags tegl og får én farve: forskellen er solen og målingen
+    rgb=lambda c:[int(c[i:i+2],16) for i in(1,3,5)]; T=[(j,rgb(d['f'])) for j,d in enumerate(dele) if d.get('f') and laest.get(str(j),{}).get('tag')=='tegl']; ud={}
+    def fl(j): p=dele[j]['p']; n=len(p)//2; return abs(sum(p[2*i]*p[2*((i+1)%n)+1]-p[2*((i+1)%n)]*p[2*i+1] for i in range(n)))
+    T.sort(key=lambda t:-fl(t[0])); grp=[]
+    for j,c in T:
+        g=next((g for g in grp if max(abs(a-b) for a,b in zip(g[0][1],c))<28),None); g.append((j,c)) if g else grp.append([(j,c)])
+    for g in grp:
+        A=sum(fl(j) for j,_ in g) or 1; f=tegl('#'+''.join('%02x'%round(sum(c[i]*fl(j) for j,c in g)/A) for i in range(3))); ud.update({j:f for j,_ in g})
+    return ud
 def facade(F,d,lys):   # facader, der står inde under taget (facader.py), i korteste form: stykker [x0,x1,dybde], søjler og felter [x0,x1,bund,top,dybde,farve,ruder]. lys: gør fotoets farve til kortets
     ud={}
     for side,vs in F.items():
