@@ -104,11 +104,12 @@ Kantsten, fortovets slags og striber ligger i fire filer ved siden af, som laves
 - `data/veje/<område>_ting.json`: heller, riste, master og foden af bump fra statens kort, og fortovets slags (fliser, asfalt eller græs) for hver 6 meter, målt på luftfotoet. Laves af `data/vejting.py`
 - `data/veje/<område>_striber.json`: striberne, genkendt og sat på reglernes mål: linjer på langs med bredde og takt, fodgængerfelter, tern ved bump og hajtænder. Laves af `data/striber.py`
 - `data/veje/<område>_skraa.json`: svar fra skråfotos dér, hvor de andre målinger er i tvivl. Laves af `data/vejskraa.py`
+- `data/veje/<område>_kant.json`: hvor mange cm jorden springer op ved kørebanens kant, målt i højdemodellen. Laves af `data/kantmaal.py`
 - `data/veje/<område>_ret.json`: rettelser lavet i hånden. De lægges oven på de to andre filer og overlever, at scriptene køres igen
 
 **Det er ikke sikkert:** fortovets slags er et skøn ud fra farven. Striber, der ikke kan genkendes (pile, symboler og spærreflader), tegnes, som de er målt på fotoet.
 
-`fint_terraen` i byens fil giver områder, hvor terrænet har et punkt for hver 3 meter i stedet for hver 12,5 meter. Det henter `hent.py` selv.
+`fint_terraen` i byens fil giver områder, hvor terrænet har et punkt for hver 1,5 meter i stedet for hver 12,5 meter. Det henter `hent.py` selv.
 
 ## Skel
 ```

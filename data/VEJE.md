@@ -39,6 +39,7 @@ Området skal være hentet og målt først, som der står i [OPSKRIFT.md](OPSKRI
 python data/vejting.py horsens stensballe                          # heller, riste, bump og fortovets slags, cirka et minut
 python data/striber.py horsens stensballe --noegle ~/noegle.txt    # striberne, cirka 5-10 minutter første gang
 python data/vejskraa.py horsens stensballe --noegle ~/noegle.txt   # ser efter fra siden, hvor de andre er i tvivl, cirka 6-10 minutter
+python data/kantmaal.py horsens stensballe                         # kantstenenes højde, et par sekunder. Første gang hentes cirka 50 MB
 python data/byg.py horsens                                         # bygger kortet
 python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # lægger resultatet oven på fotoet
 ```
@@ -48,8 +49,9 @@ python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # l�
 | `vejting.py` | statens kort og luftfotoet | `data/veje/<område>_ting.json` |
 | `striber.py` | de lodrette fotos og de hvide pletter fra `maerker.py` | `data/veje/<område>_striber.json` |
 | `vejskraa.py` | fotos oppefra og fra fire sider, `_ting.json` og de hvide pletter | `data/veje/<område>_skraa.json` |
+| `kantmaal.py` | Danmarks Højdemodel, ét punkt for hver 40 cm | `data/veje/<område>_kant.json` |
 | dig | det, du kan se er forkert | `data/veje/<område>_ret.json` |
-| `byg.py` med `vejflader.py` | alle fire filer | `side/<by>.json` |
+| `byg.py` med `vejflader.py` | alle fem filer | `side/<by>.json` |
 | `vejtjek.py` | de tre filer og fotoet | et billede med det tegnede oven på fotoet |
 | `vejlup.py` | fotoet og de rå målinger | ét sted set helt tæt på |
 
@@ -84,12 +86,14 @@ Der er kantsten dér, hvor kørebanen støder op til et fortov, og rundt om hell
 | Mål | Værdi |
 |---|---|
 | Bredde | 13 cm |
-| Højde over kørebanen | 10 cm |
+| Højde over kørebanen | den målte, mellem 6 og 12 cm. 10 cm, hvor den ikke er målt |
 | Højde ud for en indkørsel | 3 cm |
 
 Kørebane og fortov rettes ud hver for sig og kan ende nogle centimeter fra hinanden. Sprækker under 30 cm lukkes, ellers mangler kantstenen dér.
 
-En indkørsel er et sted, hvor der ligger belægning (fliser, sten) lige bag fortovet. Ligger asfalten helt ud til græs eller hæk uden fortov, tegnes ingen kantsten. Statens kort lægger kørebanens kant dér, hvor kantstenen er, så en vej uden fortov i kortet har som regel heller ingen kantsten i virkeligheden.
+**Højden måles.** `kantmaal.py` ser i Danmarks Højdemodel, hvor meget jorden springer op lige uden for kørebanens kant. Ved fortove i Stensballe er det typisk 8 cm. Midt ude på kørebanen giver samme måling over 4 cm højst 2 % af stederne. Er springet under 3,5 cm på mindst 2 m, er kantstenen sænket. Målingen kan ikke sige, om der ligger fortov eller græs bag kantstenen: en græsrabat har også kantsten.
+
+Hvor højden ikke er målt, gættes der: en indkørsel er et sted, hvor der ligger belægning (fliser, sten) lige bag fortovet. Ligger asfalten helt ud til græs eller hæk uden fortov, tegnes ingen kantsten. Statens kort lægger kørebanens kant dér, hvor kantstenen er, så en vej uden fortov i kortet har som regel heller ingen kantsten i virkeligheden.
 
 ### Fortov
 For hver 6 meter langs kantstenen måles fortovets farve på luftfotoet og sammenlignes med kørebanen lige ved siden af:
@@ -386,6 +390,6 @@ Det her er ikke løst endnu. Tag gerne fat:
 - **Smal linje helt ude ved kanten** kan være kantstenens lyse overside. På en vej med midterlinje tegnes den som kantlinje.
 - **Sænket kantsten** findes kun, hvor der ligger belægning bag fortovet. Ved fodgængerfelter er kantstenen ikke sænket.
 - **Riste og master** fra statens kort er gemt, men tegnes ikke. Lygtepælene står stadig efter en regel.
-- **Kantstenens højde** er 10 cm alle steder. Højdemodellen er for grov til at måle den.
+- **Kantsten langs græs uden fortov** tegnes ikke. Højdemodellen viser et spring mange af stederne, men en skråning giver også et spring, så det skal prøves mod fotos først.
 - **Motorveje** er ikke prøvet (linjer på 15 cm og 6 + 6 m).
 - **Uden for de målte områder** er veje og fortove stadig skøn ud fra OpenStreetMap.

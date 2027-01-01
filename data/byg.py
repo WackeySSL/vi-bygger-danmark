@@ -85,7 +85,7 @@ for p,lv in VP:
     if i1<=i0 or j1<=j0: continue
     ind=contains_xy(p,GX[s],GY[s]); G[s]=np.where(ind,np.minimum(G[s],lv-2.2),G[s])
 # fint terræn, hvor udearealerne er målt: fire gange tættere net uden bump fra husene
-FT=4; FIN=[]; FG=[]; BROER=[]
+FT=int(os.environ.get('FT',8)); FIN=[]; FG=[]; BROER=[]
 def uden_huse(A,x0,y0): # jævner jorden hen under husene
     im=Image.new('L',A.shape[::-1]); d=ImageDraw.Draw(im); w=box(x0,y0,x0+A.shape[1],y0+A.shape[0])
     for e in B:
@@ -353,7 +353,7 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
             if not rm.contains(q.centroid): continue
             k=int(bt.nearest(q)) if bt is not None else -1; kl=m['belaegning'][k][0] if k>=0 and bt.geometries[k].distance(q)<4 else 'graa'; m['belaegning'].append([kl,[round(c,2) for pt in q.buffer(.3,join_style='mitre').exterior.coords[:-1] for c in pt]])
     vfil=lambda n:json.load(open(f'{HER}/veje/{fn}_{n}.json',encoding='utf8')) if os.path.exists(f'{HER}/veje/{fn}_{n}.json') else None   # vejens ting (vejting.py), de genkendte striber (striber.py) og rettelser lavet i hånden (<område>_ret.json)
-    m['lag'],g,m['kant']=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0,vfil('ting'),vfil('striber'),vfil('ret'),vfil('skraa')); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['fortova'].buffer(-.15),g['helle'],g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)]); STI[fn]=unary_union([g['sti'],g['stigrus']])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
+    m['lag'],g,m['kant']=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0,vfil('ting'),vfil('striber'),vfil('ret'),vfil('skraa'),vfil('kant')); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['fortova'].buffer(-.15),g['helle'],g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)]); STI[fn]=unary_union([g['sti'],g['stigrus']])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
     # traktorspor og græstotter ligner buske fra luften: på marker og langt fra huse tæller kun det, der er stort nok
     mk=make_valid(unary_union([f for kl,f in A if kl==1])).buffer(-6); t=np.array(m['traeer'],float).reshape(-1,6); lv=~np.isin(np.arange(len(t)),BT.query(points(t[:,0],t[:,1]),predicate='dwithin',distance=38)[0]); t=t[~((contains_xy(mk,t[:,0],t[:,1])|lv)&((t[:,2]<3.4)|(t[:,3]<1.6)))]; P0('buske uden for haverne fjernet',len(m['traeer'])-len(t))
     dk=make_valid(unary_union([Polygon(p) for p in m['daekning']])); t[:,4]+=len(LOV); TR=np.concatenate([TR[~contains_xy(dk,TR[:,0],TR[:,1])],t]); m['lov0']=len(LOV); LOV+=m.get('farver',[])
