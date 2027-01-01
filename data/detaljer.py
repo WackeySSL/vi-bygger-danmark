@@ -4,7 +4,7 @@ MUR=dict(roed='#9c6b5a',gul='#bba27a',brun='#80675a',hvid='#e4e1da',graa='#9b9a9
 RAMME=dict(hvid='#ecebe6',sort='#26282a',graa='#8b8e90',brun='#5b4031',roed='#7e3529')
 MATERIALE=dict(sten=1,puds=2,trae=3); TAG=dict(tegl=1,plader=2,pap=3,staal=4,straa=5,glas=4)
 AABNING=dict(vindue=0,doer=1,glasdoer=2,port=3,aaben=4); PAA_TAGET=dict(skorsten=0,haette=1,ovenlys=2,ventilation=3,lys_haette=4,koeler=5,raekvaerk=6)
-FORAN=dict(altan=0,baldakin=1,svalegang=2)
+FORAN=dict(altan=0,baldakin=1,svalegang=2,glastag=3)
 def alle(her,omraader):   # alle læste huse i de målte områder
     ud={}
     for o in omraader:
@@ -56,7 +56,13 @@ def kuloer(M,det):   # målte murfarver (mure.py) holdt op mod den farve, der er
             if styrke(c)>=mid/2 and not hvid: continue
             if any(sum(c)<.75*sum(t[2]) and styrke(t[2])>=mid/2 for t in q if t[0]==k): continue   # tydeligt mørkere end resten af huset: et trappetårn eller en mørk tilbygning, ikke en målefejl
             egne=[t[2] for t in q if t[0]==k and styrke(t[2])>=mid]; f=max(egne or [top],key=styrke); l=sum(f if egne else c)/3; l=ml if l<lo or hvid and not egne else l; ud[k][j]='#'+''.join('%02x'%min(255,round(v*l*3/sum(f))) for v in f); n+=1
+    for k,h in det.items():
+        for j,d in h['dele'].items():
+            if d.get('mur')=='roed' and d.get('slags')=='sten' and j in ud.get(k,{}): ud[k][j]=mursten(ud[k][j])
     return ud,n
+def mursten(c):   # en rød murstensmur uden fotoets grå slør, ligesom tegl() for tagene. Styrken løftes, også på mure, der er målt næsten grå, for de er læst som røde
+    v=[int(c[i:i+2],16) for i in(1,3,5)]; m=sum(v)/3; s=max(0,(v[0]-v[2])/m); a=(max(1.7*s,.16+.9*s)-s)/.56; u=[q+m*a*r for q,r in zip(v,(.325,-.09,-.235))]
+    return '#'+''.join('%02x'%max(0,min(255,round(q*.9))) for q in u)
 ind=lambda q:q if q>=.35 else 0   # mindre end 35 cm er ikke til at se: lad væggen stå, hvor taget slutter
 def tegl(c):   # et rødt tegltag uden fotoets grå slør. Skråfotos farver er blege; kortets græs er gjort friskere end fotoets, og uden det samme løft ser røde tage udvaskede ud ved siden af. Løftet vokser jævnt fra brune til røde tage, og farven holdes rød, ellers bliver den orange
     v=[int(c[i:i+2],16) for i in(1,3,5)]; m=sum(v)/3; op=lambda t,a,b:max(0,min(1,(t-a)/(b-a))); w=op((v[0]-v[2])/m,.06,.18)*op((v[0]-v[1])/m,.01,.06); k=1+.7*w
