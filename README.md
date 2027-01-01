@@ -51,6 +51,7 @@ Vil du bygge huse, så følg **[opskriften](data/OPSKRIFT.md)**. Den går trin f
 - `data/hent_geo.py` henter omrids, skel og opmålte vejkanter fra Dataforsyningen (kræver en gratis nøgle), og `data/skel.py` gør skellene klar til siden
 - `data/bygninger.py`, `data/tage.py` og `data/huse.py` måler husenes tage på luftfotos. `data/former.py` deler et hus i hovedhus og fløje
 - `data/felt.py` måler et felt med `data/hoejder.py`, `data/haekke.py` og `data/maerker.py`, og `data/ark.py` laver ark af husene. Det sker efter [opskriften](data/OPSKRIFT.md), og `data/tjek.py` finder fejl. `data/foto.py`, `data/felter.py` og `data/detaljer.py` er fælles kode
+- `data/vejting.py` og `data/striber.py` måler vejenes heller, fortov og striber, og `data/vejflader.py` tegner dem med kantsten og efter vejreglerne. Det sker efter [opskriften for veje](data/VEJE.md). `data/vejtjek.py` og `data/vejlup.py` lægger resultatet oven på luftfotoet, så man kan se, om det passer
 - `proever/skud.mjs` tager billeder og kører prøver i Chrome
 
 ## Licens

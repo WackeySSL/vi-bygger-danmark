@@ -20,6 +20,12 @@ def fra(p):   # og tilbage igen: et godt gæt, som rettes, til det passer på mi
     J=np.linalg.inv((til(np.array([[500.,0],[0,500.]]))-til(np.zeros((1,2))))/500); q=(p-til(np.zeros((1,2))))@J
     for _ in range(3): q=q+(p-til(q))@J
     return q
+def kortfil(omr,lag,felter=()):   # et lag fra statens kortfil (bygninger.py henter den): [(geometri i meter fra byens midte, {felt: værdi})]. Lagene hedder fx vejkant, vejmidte, helle, chikane, parkering, mast og nedloebsrist
+    import sqlite3,shapely
+    c=sqlite3.connect(f'file:{HER}/raa/{BY}/geodanmark_{omr}.gpkg?mode=ro',uri=True); ud=[]
+    for b,*r in c.execute(f'select geometri{"".join(","+f for f in felter)} from "{lag}"'):
+        if b: ud.append((shapely.transform(shapely.force_2d(shapely.from_wkb(b[8+{0:0,1:32,2:48,3:48,4:64}[(b[3]>>1)&7]:])),fra),dict(zip(felter,r))))
+    return ud
 def noegle(fil,adresse):   # den første nøgle i filen, der har adgang til adressen
     for k in (open(fil).read() if fil else getpass.getpass('Sæt nøglen ind og tryk Enter (den vises ikke): ')).split():
         try: urllib.request.urlopen(urllib.request.Request(adresse,headers={'token':k,'User-Agent':'vi-bygger-danmark'}),timeout=60).close(); return k

@@ -1,0 +1,18 @@
+{
+ "om": "Rettelser lavet i hånden. De lægges oven på det, vejting.py og striber.py har målt, og de bliver stående, når scriptene køres igen. Skriv en kort grund ved hver rettelse. Se data/VEJE.md.",
+ "fortov": [],
+ "fjern": [
+  {"punkt": [4935.0, 1496.6], "radius": 3.4, "grund": "Solpletter under et træ ved et bump blev læst som maling og som et felt med tern. Set på Skråfotos lodrette billede: der er ingen maling. De rigtige tern ligger 6-7 m mod vest og røres ikke."}
+ ],
+ "behold": [
+  {"punkt": [4263, 189], "radius": 14, "grund": "Husoddevej: en rigtig spærreflade på en mindre vej. Uden rettelsen ville den blive sorteret fra som en enlig plet."},
+  {"punkt": [4067, 565], "radius": 6, "grund": "Tulipanparken: rigtige tern ved et bump, som ikke er med i statens kort."},
+  {"punkt": [2573, 700], "radius": 15, "grund": "Den store vej helt mod vest mangler i vejfilen. Spærrefladen er rigtig."},
+  {"punkt": [2645, 723], "radius": 32, "grund": "Den store vej helt mod vest mangler i vejfilen. Spærrefladen og midterlinjen er rigtige."},
+  {"punkt": [2677, 396], "radius": 9, "grund": "Spærrelinje frem mod hajtænder på en vej, der mangler i vejfilen."},
+  {"punkt": [2662, 430], "radius": 10, "grund": "Midterlinje på en vej, der mangler i vejfilen."},
+  {"punkt": [3798, 1667], "radius": 8, "grund": "Sundgårdsvej: midterstriben på en cykelsti, der krydser vejen."}
+ ],
+ "linjer": [],
+ "maerker": []
+}

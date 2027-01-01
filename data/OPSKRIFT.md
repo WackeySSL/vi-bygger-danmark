@@ -21,11 +21,20 @@ Et felt hedder fx `7_2`: nummer 7 mod øst og nummer 2 mod nord fra områdets sy
 | **OpenStreetMap** | Ja, når kilden nævnes og data deles på samme vilkår | Navne, stier og husenes brug |
 | **Dine egne fotos** fra offentlig vej | Ja, uden personer og nummerplader | Det, Skråfoto ikke kan se |
 | **Panoramax** (åbne gadefotos) | Ja, når kilden nævnes. Se vilkårene på det enkelte foto | Det samme |
-| **Mapillary** | Spørg dem først | Vilkårene tillader ikke, at en AI læser fotos uden aftale |
+| **Mapillary** (gadefotos) | Ja, som opslag: højst 5-10 fotos pr. vej, når kilden nævnes | Se, hvordan vejen er bygget op: kantsten, fortov, striber og bump. Reglerne står under tabellen |
 | **Google Maps, Street View og Google Earth** | **Nej** | Det er forbudt at tegne af efter dem, også i hånden og også med AI |
 | **Krak, Apple Kort og andre lukkede kort** | **Nej** | |
 
 Et felt, der er tegnet efter en lukket kilde, bliver ikke taget med.
+
+### Gadefotos fra Mapillary
+Luftfotos viser ikke, hvor høj en kantsten er, eller om et fortov er fliser eller asfalt. Det gør et foto taget nede fra vejen. Mapillarys fotos må bruges til det på disse vilkår:
+- Se **højst 5-10 fotos pr. vej**. Fotoene er opslag. Hent aldrig alle fotos i et område, og lad ikke et script støvsuge siden
+- Se dem på [mapillary.com](https://www.mapillary.com/app), eller hent dem gennem Mapillarys officielle adgang med din egen gratis nøgle. Nøglen må aldrig ligge i projektet
+- Læg ikke fotoene ind i projektet. Skriv kun, hvad du så, fx "lys kantsten, et bånd asfalt og bagest en række fliser"
+- Nævn kilden: "Mapillary, CC BY-SA 4.0"
+- Fjern aldrig sløring, og skriv aldrig om personer, nummerplader eller andet privat
+- Fotoene kan være flere år gamle. Er gadefotoet og luftfotoet uenige, gælder luftfotoet
 
 ## Det skal du bruge
 - Python 3 og pakkerne: `pip install -r data/krav.txt`
@@ -78,7 +87,7 @@ python data/ark.py horsens stensballe 7_2 --noegle ~/noegle.txt       # ét ark 
 
 Røde streger i skov, siv og langs stranden gør ikke noget. `byg.py` springer dem over, når der hverken er et hus eller en vej i nærheden, eller når der er tæt med træer på begge sider.
 
-Vejene skal du ikke gøre noget ved. `byg.py` gør dem flade på tværs og jævne på langs med `vejhoejde.py`. Går en vej på en bro over en anden vej, bliver broen tegnet, når OpenStreetMap har den som bro.
+Vejene skal du ikke gøre noget ved i det enkelte felt. `byg.py` gør dem flade på tværs og jævne på langs med `vejhoejde.py`. Kantsten, fortov og striber måles for hele området på én gang, og det har sin egen opskrift: **[VEJE.md](VEJE.md)**. Går en vej på en bro over en anden vej, bliver broen tegnet, når OpenStreetMap har den som bro.
 
 ### Farver, tage og solceller
 Når alle felter i området er målt, måles resten for hele området på én gang:

@@ -4,7 +4,7 @@ import json,gzip,math,base64,zlib,hashlib,os,sys,time,collections,re
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from shapely.geometry import Polygon,LineString,Point,box
-from shapely.ops import polygonize,unary_union
+from shapely.ops import polygonize,unary_union,nearest_points
 from PIL import Image,ImageDraw
 from shapely import make_valid,affinity,STRtree,contains_xy
 from scipy.ndimage import map_coordinates,gaussian_filter,maximum_filter,label
@@ -334,7 +334,7 @@ with ThreadPoolExecutor(4) as ex: TR=np.concatenate(list(ex.map(strimmel,range(0
 k=(TR[:,0]>X0+5)&(TR[:,0]<X1-5)&(TR[:,1]>Y0+5)&(TR[:,1]<Y1-5); TR=TR[k]; P0('kroner fundet',len(TR))
 # målt jord (data/jord/*.json.gz, lavet af tegn.py): træer, hække, veje, belægning og haver efter luftfoto afløser skønnene inden for dækningen
 MJ=[felter.laeg(json.load(gzip.open(f'{HER}/jord/{fn}.json.gz')),HER,fn) for fn in CF.get('maalt_jord',[])]; HV=STRtree([p for p,_ in VP])
-TR=np.c_[TR,np.full((len(TR),2),255.)]; HSP={}; LAG={}; LOV=[]; from shapely import points   # felt 5 og 6: farve og art efter luftfotoet, 255 = ikke målt
+TR=np.c_[TR,np.full((len(TR),2),255.)]; HSP={}; LAG={}; STI={}; LOV=[]; from shapely import points   # felt 5 og 6: farve og art efter luftfotoet, 255 = ikke målt
 for fn,m in zip(CF.get('maalt_jord',[]),MJ):
     x0,y0,br=m['felt']; rm=box(x0-40,y0-40,x0+br+40,y0+br+40); bt=STRtree([Polygon(np.array(b[1]).reshape(-1,2)).buffer(0) for b in m.get('belaegning',[])]) if m.get('belaegning') else None
     ap=f'{HER}/felter/{fn}_asfalt.json'   # store flader med mørk asfalt (asfalt.py) får deres egen klasse
@@ -349,10 +349,23 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
             q=Polygon(np.array(MAALT[nr]['dele'][int(j)]['p']).reshape(-1,2)/10).buffer(0)
             if not rm.contains(q.centroid): continue
             k=int(bt.nearest(q)) if bt is not None else -1; kl=m['belaegning'][k][0] if k>=0 and bt.geometries[k].distance(q)<4 else 'graa'; m['belaegning'].append([kl,[round(c,2) for pt in q.buffer(.3,join_style='mitre').exterior.coords[:-1] for c in pt]])
-    m['lag'],g=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
+    vfil=lambda n:json.load(open(f'{HER}/veje/{fn}_{n}.json',encoding='utf8')) if os.path.exists(f'{HER}/veje/{fn}_{n}.json') else None   # vejens ting (vejting.py), de genkendte striber (striber.py) og rettelser lavet i hånden (<område>_ret.json)
+    m['lag'],g,m['kant']=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0,vfil('ting'),vfil('striber'),vfil('ret')); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['fortova'].buffer(-.15),g['helle'],g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)]); STI[fn]=unary_union([g['sti'],g['stigrus']])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
     # traktorspor og græstotter ligner buske fra luften: på marker og langt fra huse tæller kun det, der er stort nok
     mk=make_valid(unary_union([f for kl,f in A if kl==1])).buffer(-6); t=np.array(m['traeer'],float).reshape(-1,6); lv=~np.isin(np.arange(len(t)),BT.query(points(t[:,0],t[:,1]),predicate='dwithin',distance=38)[0]); t=t[~((contains_xy(mk,t[:,0],t[:,1])|lv)&((t[:,2]<3.4)|(t[:,3]<1.6)))]; P0('buske uden for haverne fjernet',len(m['traeer'])-len(t))
     dk=make_valid(unary_union([Polygon(p) for p in m['daekning']])); t[:,4]+=len(LOV); TR=np.concatenate([TR[~contains_xy(dk,TR[:,0],TR[:,1])],t]); m['lov0']=len(LOV); LOV+=m.get('farver',[])
+# ingen stammer på stierne. En krone, der hænger ind over stien, får stammen flyttet ud til stiens kant. Står træet midt på stien, fjernes det.
+# I de målte områder er stierne flader. I resten af byen er de linjer fra OpenStreetMap med en bredde
+maalt=unary_union([make_valid(unary_union([Polygon(p) for p in m['daekning']])) for m in MJ]) if MJ else Polygon()
+stier=[e for e in dele(unary_union([*STI.values(),*(l.buffer(w/2) for k,w,f,l in VL if 9<=k<=11 and not maalt.contains(l))]).buffer(.45))]
+if stier:
+    a_,b_=STRtree(stier).query(points(TR[:,0],TR[:,1]),predicate='within'); vaek=[]
+    for n,j in zip(a_,b_):
+        p=Point(TR[n,0],TR[n,1]); q=nearest_points(stier[j].boundary,p)[0]; d=p.distance(q)
+        if d>max(1.2,.5*TR[n,3]): vaek.append(n)
+        else: TR[n,:2]=(q.x+(q.x-p.x)/max(d,1e-6)*.05,q.y+(q.y-p.y)/max(d,1e-6)*.05)
+    TR=np.delete(TR,vaek,0); igen=np.unique(STRtree(stier).query(points(TR[:,0],TR[:,1]),predicate='within')[0]); TR=np.delete(TR,igen,0)   # en flyttet stamme kan lande på en anden sti: den fjernes
+    P0('stammer på stier: flyttet til kanten',len(a_)-len(vaek)-len(igen),'fjernet',len(vaek)+len(igen),'tilbage på en sti',int(len(STRtree(stier).query(points(TR[:,0],TR[:,1]),predicate='within')[0])))
 for g in LAG.values(): TR=TR[~contains_xy(g,TR[:,0],TR[:,1])]   # ingen stammer på kørebane og fortov
 PT=[Point(*p) for p in TR[:,:2]]; ud_=np.zeros(len(TR),bool)
 for T in(KT,BT,STRtree([p for p,_ in VP])): a_,_=T.query(PT,predicate='within'); ud_[a_]=True
@@ -376,9 +389,15 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
             i,j=map(int,k.split('_')); ce+=[i,j,len(lo)]
             for l in lo: q=np.round((np.array(l)-(x0+i*125,y0+j*125))*20).astype(int); ln.append(len(q)); ko.append(np.diff(q,axis=0,prepend=0))
         return dict(ce=enc(np.array(ce,'<u2')),ln=enc(np.array(ln,'<u2')),ko=enc((np.concatenate(ko) if ko else np.zeros((0,2))).T.astype('<i2')))
+    def pak_kant(K):   # kantsten pr. felt på 125 m: felter, punkter pr. linje, slags, punkter som forskelle i 1/20 m, fortovets bredde i 1/20 m og kantstenens højde i cm
+        ce,ln,ty,ko,bw,hj=[],[],[],[],[],[]
+        for k,lo in K.items():
+            i,j=map(int,k.split('_')); ce+=[i,j,len(lo)]
+            for s_,p,w,h in lo: q=np.round((np.array(p)-(x0+i*125,y0+j*125))*20).astype(int); ln.append(len(q)); ty.append(s_); ko.append(np.diff(q,axis=0,prepend=0)); bw.append(np.round(np.array(w)*20).clip(0,255)); hj.append(np.array(h))
+        kat=lambda l:np.concatenate(l) if l else np.zeros(0); return dict(ce=enc(np.array(ce,'<u2')),ln=enc(np.array(ln,'<u2')),ty=enc(np.array(ty,'u1')),ko=enc((np.concatenate(ko) if ko else np.zeros((0,2))).T.astype('<i2')),br=enc(kat(bw).astype('u1')),hj=enc(kat(hj).astype('u1')))
     # et punkt lige uden for feltet løber rundt til den modsatte side og giver en hæk på flere kilometer
     hq=np.round((np.concatenate([v for *_,v in HK])-(x0,y0))*20); assert hq.min()>=0 and hq.max()<65536,'en hæk ligger uden for det målte felt'
-    JO.append(dict(navn=fn,felt=m['felt'],fliser=m['fliser'],daek=m['daekning'],lag={k:pak(v) for k,v in m['lag'].items()},hn=enc(np.array([[len(v),c,round(b*100),round(hh*80)] for c,b,hh,v in HK],float).clip(0,255).astype('u1').T),
+    JO.append(dict(navn=fn,felt=m['felt'],fliser=m['fliser'],daek=m['daekning'],lag={k:pak(v) for k,v in m['lag'].items()},kant=pak_kant(m.get('kant',{})),hn=enc(np.array([[len(v),c,round(b*100),round(hh*80)] for c,b,hh,v in HK],float).clip(0,255).astype('u1').T),
         hp=enc(np.diff(np.round((np.concatenate([v for *_,v in HK])-(x0,y0))*20).astype('i4'),axis=0,prepend=0).astype('<i2').T))); P0('målt jord',fn,'hække',len(HK),round(sum(LineString(v).length for *_,v in HK)/1000,1),'km',{k:sum(len(x) for x in v.values())//1024 for k,v in JO[-1]['lag'].items()},'KB')
 ud['JORD']=JO
 # baner: sport, belægning, midte, retning, længde, bredde
