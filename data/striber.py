@@ -1,5 +1,5 @@
 # Genkender vejens striber, så de kan tegnes efter reglerne i stedet for som pletter fra fotoet.
-# Kør: python striber.py <by> <område> --noegle <fil> [--kun-regler] [vej-id ...]     Med vej-id prøves kun de veje, og intet gemmes. --kun-regler måler ikke om: de gemte målinger sies igen efter reglerne
+# Kør: python striber.py <by> <område> --noegle <fil> [--kun-regler] [--gem] [vej-id ...]     Med vej-id prøves kun de veje, og intet gemmes. Med --gem måles de veje om og lægges ind mellem de gemte målinger. --kun-regler måler ikke om: de gemte målinger sies igen efter reglerne
 # 1) Linjer på langs (midterlinje, vognbanelinje, kantlinje): hver vej rulles ud langs sin midterlinje på de lodrette fotos (8 cm), så en linje på langs bliver en vandret stribe.
 #    Dér måles, hvor linjen ligger, om den er smal eller bred, og om den er ubrudt eller punkteret med hvilken takt.
 # 2) Mærker på tværs (fodgængerfelt, tern ved bump, hajtænder): de hvide pletter, maerker.py har målt, samles i grupper efter reglerne for hvert mærke.
@@ -350,7 +350,7 @@ def stier(B,veje,brugt):   # midterstriben på cykelstier med trafik i begge ret
                 ud.append(dict(vej=v['id'],bredde=.1,stribe=round(T_/2,3),mellemrum=round(T_/2,3),side=round(float(np.median([e[1] for e in q])),2),punkter=np.round(np.array(w.coords),2).tolist(),regel='1+1',fase=round(fa,2)%round(T_,3)))
     return ud,nu
 def main():
-    import gzip; ids=[a for a in ARG if a.isdigit()]; V=json.load(open(f'{HER}/veje/{OMR}.json',encoding='utf8'))['veje']; ve=[v for v in V if 'asfalt' in v and (not ids or str(v['id']) in ids)]; J=json.load(gzip.open(f'{HER}/jord/{OMR}.json.gz')); fl=lambda r:Polygon(np.array(r[0]).reshape(-1,2),[np.array(q).reshape(-1,2) for q in r[1:]]).buffer(0)
+    import gzip; ids=[a for a in ARG if a.isdigit()]; gem='--gem' in ARG; V=json.load(open(f'{HER}/veje/{OMR}.json',encoding='utf8'))['veje']; ve=[v for v in V if 'asfalt' in v and (not ids or str(v['id']) in ids)]; J=json.load(gzip.open(f'{HER}/jord/{OMR}.json.gz')); fl=lambda r:Polygon(np.array(r[0]).reshape(-1,2),[np.array(q).reshape(-1,2) for q in r[1:]]).buffer(0)
     asf=unary_union([fl(r) for r in J['vejnet'].get('asfalt',[])]).buffer(-.45); prepare(asf); R=[]; t0=time.time(); fil=f'{HER}/veje/{OMR}_striber.json'; raa=f'{RAA}striber_{OMR}.json'   # de rå målinger gemmes, så reglerne kan rettes uden at måle om
     if NFIL: liste(); noegle()   # uden nøgle kan de gemte målinger stadig sies igen (--kun-regler); så måles fodgængerfelternes længde ikke
     if '--kun-regler' in ARG: R=json.load(open(raa,encoding='utf8'))
@@ -359,6 +359,7 @@ def main():
             try: R+=linjer(v,asf)
             except Exception as e: print('vej',v['id'],'sprunget over:',e,flush=True)
             if k%25==24: print(k+1,'af',len(ve),'veje,',len(R),'målte linjer,',round(time.time()-t0),'s',flush=True)
+        if ids and gem: R=[l for l in json.load(open(raa,encoding='utf8')) if str(l['vej']) not in ids]+R; ve=[v for v in V if 'asfalt' in v]; ids=[]   # de andre veje bruger de målinger, der er gemt
         if not ids: json.dump(R,open(raa,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':'))
     if NFIL and any('bredde_foto' not in l for l in R):   # bredden måles én gang og gemmes sammen med de rå målinger
         for k,l in enumerate(R):

@@ -97,6 +97,8 @@ python data/mure.py horsens stensballe alle --noegle ~/noegle.txt         # væg
 python data/tagslags.py horsens stensballe alle --noegle ~/noegle.txt     # tegl, stål eller glat tag
 python data/solceller.py horsens stensballe alle --noegle ~/noegle.txt    # solceller
 python data/tegn.py horsens stensballe farver                             # jordens farver
+python data/tegn.py horsens stensballe vejnet                             # kun vejene om igen (et halvt minut)
+python data/tegn.py horsens stensballe belaegning                         # indkørsler og pladser om igen, når vejene er rettet
 python data/asfalt.py horsens stensballe                                  # store flader med mørk asfalt
 ```
 Farverne måles på fotoet og regnes om i `skaerm.py`, så skærmen viser den farve, fotoet har.

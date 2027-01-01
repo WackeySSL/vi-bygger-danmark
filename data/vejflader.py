@@ -158,7 +158,7 @@ def gering(p,lukket=False):   # normalen til venstre i hvert punkt, og hvor mege
     u=np.diff(p,axis=0); u/=np.maximum(np.hypot(*u.T),1e-9)[:,None]; n=np.c_[-u[:,1],u[:,0]]; a=np.r_[n[-1:] if lukket else n[:1],n]; b=np.r_[n,n[:1] if lukket else n[-1:]]; m_=a+b; m_/=np.maximum(np.hypot(*m_.T),1e-9)[:,None]; return m_,1/np.maximum(.5,(m_*b).sum(1))
 def flertal(k,s,r=7.5):   # hver plads får den værdi, de fleste har inden for r meter
     return np.array([np.bincount(k[np.abs(s-x)<=r],minlength=4).argmax() for x in s])
-HUL=75   # meter: så langt et hul i et fortov kan være og stadig blive lukket
+ENS=25.; HUL=75   # meter: så langt et hul i et fortov kan være og stadig blive lukket
 def luk_huller(A,F,huse=(),andet=None,set_=()):   # et fortov holder ikke op og begynder igen midt på en lige vej. Mangler der et stykke i kortet, ses der 10 m frem fra begge sider: ligger der fortov langs den samme lige kant, fortsætter det hen over hullet med samme bredde. Huller under 12 m lukkes også i et sving. andet: stier og grusveje. Munder en af dem ud i hullet, skal det være der
     FP=poly(F); hus=unary_union(list(huse)).buffer(.3) if len(huse) else Polygon(); ny=[]; n_=0
     if not FP: return F,0,0
@@ -214,6 +214,8 @@ def kantsten(A,F,slags=(),bel=None,heller=()):   # kantstenene: [(slags, punkter
             k[lb[e]:lb[e+1]]=k[lb[e+1]] if e==0 else k[lb[e]-1]; lb=np.flatnonzero(np.r_[True,k[1:]!=k[:-1],True])
         for e in range(1,len(lb)-2):   # "græs" midt i et fortov er en trækrone eller en hæk, der dækker det på fotoet: fortovet fortsætter. Set efter i Stensballe: det gjaldt stort set alle 40 steder
             if k[lb[e]]==3 and k[lb[e]-1]!=3 and k[lb[e+1]]!=3 and s[lb[e+1]]-s[lb[e]]<=HUL: k[lb[e]:lb[e+1]]=k[lb[e]-1]
+        for e in range(1,len(lb)-2):   # et kort stykke af en anden slags midt i et ellers ens fortov er en målefejl: fortovet ser ens ud på begge sider og fortsætter
+            if k[lb[e]]!=3 and k[lb[e]-1]==k[lb[e+1]]!=3 and s[lb[e+1]]-s[lb[e]]<=ENS: k[lb[e]:lb[e+1]]=k[lb[e]-1]
         lb=np.flatnonzero(np.r_[True,k[1:]!=k[:-1],True])
         h=np.full(len(p),round(KLOFT*100))
         if bel is not None:   # ud for en indkørsel er kantstenen sænket: der ligger belægning lige bag fortovet
@@ -292,6 +294,7 @@ def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=
         luk=mk.buffer(2.5,join_style='mitre').buffer(-2.5,join_style='mitre'); fyld=unary_union([g[k].intersection(luk) for k in('sti','stigrus','fortov')]).buffer(.35,join_style='mitre')
         g.update({k:g[k].difference(luk.buffer(.3)) for k in('sti','stigrus','fortov')}); m['belaegning']=[*m['belaegning'],*(['moerk',np.round(np.array(e.exterior.coords)[:-1],2).ravel().tolist()] for e in poly(fyld) if e.area>.5)]; mk=unary_union([mk,fyld])
     ting=ting or {}; ramme=box(x0,y0,x0+br,y0+br); hel=unary_union([make_valid(Polygon(f(r))) for r in ting.get('heller',[])]).intersection(ramme) if ting.get('heller') else Polygon(); g['asfalt']=g['asfalt'].difference(hel); g['helle']=hel
+    sp=g['fortov'].buffer(.3,join_style='mitre').intersection(g['asfalt'].buffer(.3)).difference(unary_union([g['asfalt'],hel,*(g[k] for k in('sti','stigrus','vejgrus') if k in g),*huse])); g['fortov']=unary_union([g['fortov'],sp]).buffer(.01).buffer(-.01)   # kanterne rettes ud hver for sig og kan ende nogle centimeter fra hinanden. Sprækken lukkes, ellers mangler kantstenen dér
     K,rabat=kantsten(g['asfalt'],g['fortov'],ting.get('fortov',()),unary_union([make_valid(Polygon(f(r[0]))) for k,*r in m.get('belaegning',[])]) if m.get('belaegning') else None,poly(hel)) if m.get('vejnet') else ([],[])
     ra=bag_kanten(rabat,.6).intersection(g['fortov']); fa=bag_kanten([k for k in K if k[0]==2]).intersection(g['fortov']).difference(ra); g['fortova']=fa; g['fortov']=g['fortov'].difference(unary_union([ra,fa]))   # rabatten er græs og tegnes ikke som fortov; fortov af asfalt får sit eget lag
     g['sten']=unary_union([*(LineString(p).buffer(KANTB,single_sided=True,cap_style='flat',join_style='mitre') for k,p,_,_ in K if k<3),hel.difference(hel.buffer(-KANTB))]) if K else Polygon()

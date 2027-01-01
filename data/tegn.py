@@ -1,5 +1,5 @@
 # Tegner veje, stier, hække, indkørsler og haver med lige linjer. Kør: python tegn.py horsens stensballe
-# Først skal hent_geo.py hente de opmålte streger, og orto.py et skarpt luftfoto. Med 'belaegning' til sidst laves kun trin 4 om.
+# Først skal hent_geo.py hente de opmålte streger, og orto.py et skarpt luftfoto. Med 'belaegning' til sidst laves kun trin 4 om, og med 'vejnet' kun trin 2.
 # 1. Luftfotoet deles i fast (asfalt, fliser, grus) og grønt. Det kan man se på det infrarøde lys, som planter kaster tilbage.
 # 2. Vejene: de opmålte vejkanter lukkes til flader, og hver flade bliver til kørebane, fortov eller sti.
 # 3. Hækkene: langs hvert skel ser scriptet efter, om der står en hæk. Den bliver én lige streg i skellet. Hække inde i haverne findes på billedet.
@@ -15,7 +15,7 @@ from scipy.ndimage import gaussian_filter as gf,uniform_filter1d as u1,uniform_f
 from contourpy import contour_generator
 from shapely.geometry import Polygon,LineString,Point,box
 from shapely.ops import unary_union,polygonize
-from shapely import make_valid,STRtree,affinity
+from shapely import make_valid,STRtree,affinity,clip_by_rect
 HER=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HER); import vejflader,former
 BY,OMR=sys.argv[1:3]; CF=json.load(open(f'{HER}/byer/{BY}.json',encoding='utf8')); RAA=f'{HER}/raa/{BY}/'; JORD=f'{HER}/jord/{OMR}.json.gz'; VEJE=f'{HER}/veje/{OMR}.json'
 KX=111320*math.cos(math.radians(CF['midte'][0]))*1.0023; KY=111340; ST=.2; FL=250; PX=int(FL/ST); MASK=RAA+'orto/klasser.npy'
@@ -156,22 +156,51 @@ def vejnet(V):   # vejkanter, skel og husmure deler området i flader, og hver f
         b=2*e.area/e.length; vk=sum(e.boundary.intersection(kb[i]).length for i in KT.query(e))/e.length if e.area<2e5 else 0   # bredden, og hvor meget af kanten der er vejkant
         if vk>=.05 or e.area<=400: I.append((e,vk,b,{k:sum(pl[k][i].intersection(e).area for i in PT[k].query(e))/e.area for k in pl}))
     vej=lambda o:o['asfalt']+o['vejgrus']>.5; vb=unary_union([e for e,vk,b,o in I if vej(o) and not hus.contains(e.representative_point())]).buffer(.05)
+    ML=[LineString(v['linje']) for v in V if 'asfalt' in v]; MT=STRtree(ML); baand=[]   # vejenes midterlinjer
     for e,vk,b,o in I:
         if b<.25: k='smal'
         elif HT.query(e.representative_point(),predicate='within').size: continue
+        elif vej(o) and vk>.9 and .5<b<4.2 and e.length>16 and not any(ML[i].intersects(e) for i in MT.query(e)):   # kantsten på begge sider og ingen vej i midten: cykelsti eller fortov langs kørebanen. En grøn ø (midten af en rundkørsel) er ikke belægning
+            if fast(e)<.5: continue
+            k='fortov' if b<3.5 else 'sti'
         elif vej(o): k='vejgrus' if o['vejgrus']>o['asfalt'] else 'asfalt'
+        elif vk>.6 and b>4.2 and o['asfalt']>.2 and sum(ML[i].intersection(e).length for i in MT.query(e))>.3*e.length/2 and fast(e)>.6: k='asfalt'   # opmålte kanter på begge sider og en vej på langs i midten: det er kørebanen, også når midterlinjen ligger skævt, og fladen er stor
         elif o['sti']+o['stigrus']>.4 and vk>.3: k='stigrus' if o['stigrus']>o['sti'] else 'sti'
         elif b<3.5 and vk>.1 and (o['fortov']>.35 or (e.boundary.intersection(vb).length>.25*e.length and fast(e)>.6)): k='fortov'   # en stribe langs vejen; er den grøn, er det rabat
         elif b<4.2 and e.length>6 and (vk>.6 or (vk>.3 and fast(e)>.55)): k='sti'
+        elif vk<.6 and vk>.4 and b>=3 and e.length>40*b and fast(e)>.45: baand.append(e); continue   # et langt bånd med kantsten på den ene side: fortov og rabat langs en vej
         elif vk>.3 and e.area<8000 and b>=3 and fast(e)>.62: k='asfalt'   # parkering
         else: continue
         ud[k].append(e)
+    kv=unary_union([vb,*ud['asfalt'],*ud['fortov'],*ud['sti']]).buffer(.05)
+    for e in baand:   # fortovet får én bredde hele vejen: så langt ud fra kanten, som der er belægning på billedet
+        if e.boundary.intersection(kv).length<.25*e.length:
+            if fast(e)>.62 and e.area<8000: ud['asfalt'].append(e)
+            continue
+        w=0.; x0,y0,x1,y1=e.bounds; kn=clip_by_rect(kv,x0-9,y0-9,x1+9,y1+9)
+        while w<4 and (z:=e.intersection(kn.buffer(w+.5)).difference(kn.buffer(w))).area>.1*e.length/2 and fast(z)>.6: w+=.5
+        if w>=1: ud['fortov'].append(unary_union([q for q in dele(e.intersection(kn.buffer(w,join_style='mitre')),1)]))
     smal=unary_union(ud['smal']); har=Polygon(); net={}
     for k in VEJ: e=unary_union(ud[k]); e=unary_union([e,smal.intersection(e.buffer(.3))]).buffer(.15,join_style='mitre').buffer(-.15,join_style='mitre').difference(har); net[k]=e; har=unary_union([har,e])
     bred,naer,mer=har.buffer(2.5),har.buffer(.6),har
     for k in VEJ:   # det, der ikke er målt op, tegnes ud fra vejens midterlinje
         r=g[k].difference(mer).buffer(-.5,join_style='mitre').buffer(.5,join_style='mitre'); r=unary_union([e for e in dele(r) if e.difference(bred).area>max(25,.35*e.area) and e.boundary.intersection(naer).length<.3*e.length and fast(e)>.45]).difference(hus); net[k]=unary_union([net[k],r]); mer=unary_union([mer,r])
     return net
+def nye_veje(V):   # veje fra OpenStreetMap, der rører området, men mangler i vejfilen. Bredden måles af ret_veje()
+    std=dict(motorway=9,trunk=9,primary=9,secondary=8.4,tertiary=7.4,unclassified=5.6,residential=6,living_street=5.4); sti=dict(cycleway=2.4,footway=1.9,path=1.7,track=2.8,steps=1.8); har={v['id'] for v in V}; R=box(X0,Y0,X0+BR,Y0+BR); ud=[]
+    K=unary_union(geo('vejkant')); F=[e for e in polygonize(unary_union([K,R.exterior]))]; FT=STRtree(F)
+    for e in json.load(gzip.open(RAA+'land.json.gz'))['elements']:
+        t=e.get('tags',{}); h=t.get('highway')
+        if e['type']!='way' or e['id'] in har or h not in std and h not in sti or t.get('area')=='yes' or t.get('tunnel','no')!='no': continue
+        p=[[round((q['lon']-CF['midte'][1])*KX,2),round((q['lat']-CF['midte'][0])*KY,2)] for q in e.get('geometry',[]) if q]
+        if len(p)<2 or LineString(p).intersection(R).length<12: continue
+        v=dict(id=e['id'],type=h)
+        if t.get('name'): v['navn']=t['name']
+        if h in std: l=LineString(p); b=[(l.intersection(F[i]).length,2*F[i].area/F[i].length) for i in FT.query(l,predicate='intersects')]; b=max((q for q in b if 4<q[1]<18),default=(0,std[h])); v['asfalt']=round(b[1] if b[0]>20 else std[h],1)
+        else: v['bredde']=sti[h]
+        if t.get('surface') in('gravel','fine_gravel','compacted','unpaved','ground','dirt','grass'): v['belaegning']='grus'
+        v['linje']=p; ud.append(v)
+    return ud
 def ret_veje(net):   # midterlinjerne lægges midt mellem de rigtige kanter. De bruges til striber, lygter og biler
     V=json.loads(json.dumps(VD['veje'])); ny=collections.defaultdict(list); flyt=[]; vaek=0; K={}
     for s,k in((0,('asfalt','vejgrus')),(1,('sti','stigrus'))): K[s]=[LineString(p) for e in dele(unary_union([net[q] for q in k]),0) for l in(e.exterior,*e.interiors) for p in zip(l.coords,l.coords[1:])]
@@ -414,12 +443,23 @@ def main():
     if 'farver' in sys.argv:   # kun jordens farver om igen (python tegn.py <by> <område> farver)
         with ProcessPoolExecutor(5) as ex: list(ex.map(groen_flise,[tuple(f) for f in JO['fliser']]))
         oversigt(); P('jordens farver',len(JO['fliser']),'fliser'); return
+    if 'vejnet' in sys.argv:   # kun vejene om igen (python tegn.py <by> <område> vejnet): veje, der mangler, hentes ind, og midterlinjer, der lå skævt, rettes. Hække, træer og belægninger bliver, som de er
+        ny=nye_veje(VD['veje']); gl={v['id']:v for v in VD['veje']}; foer=unary_union([flade(r) for k in('asfalt','vejgrus') for r in JO['vejnet'][k]]); a0={k:round(sum(flade(r).area for r in JO['vejnet'][k])) for k in VEJ}; VD['veje']+=ny; P('veje, der manglede',len(ny)); n0=vejnet(VD['veje']); P('flader')
+        nyt=[e for e in dele(unary_union([n0['asfalt'],n0['vejgrus']]).difference(foer),1)]; T=STRtree(nyt); fr={v['id'] for v in ny}|{i for i,v in gl.items() if 'asfalt' in v and sum(nyt[j].intersection(l).length for l in [LineString(v['linje'])] for j in T.query(l))>20}
+        V=[v if v['id'] in fr else gl[v['id']] for v in ret_veje(n0)]; net=vejnet(V); F=STRtree(fo:=dele(net['fortov'],0))
+        for v in V:   # har den nye vej fortov, og på hvilken side
+            if v['id'] in gl or 'asfalt' not in v: continue
+            s,q,n,_=vejflader.langs(v['linje'],4); r=max(vejflader.aendre(v['asfalt']))/2+1; h=[float(np.mean([F.query(Point(*p),predicate='within').size>0 for p in q+n*sg*r])) for sg in(1,-1)]
+            if max(h)>.4: v['fortov']=[2. if x>.4 else 0 for x in h]
+        P('veje rettet ind',len(fr),{k:(a0[k],round(net[k].area)) for k in VEJ}); JO['vejnet']={k:[[[round(c*20)/20 for p in r.coords[:-1] for c in p] for r in(e.exterior,*e.interiors)] for e in dele(net[k],1)] for k in VEJ}
+        with gzip.GzipFile(JORD,'wb',9,mtime=0) as f: f.write(json.dumps(JO,ensure_ascii=False,separators=(',',':')).encode())
+        VD['veje']=V; json.dump(VD,open(VEJE,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':')); P('gemt'); return
     if 'belaegning' in sys.argv: V=VD['veje']; HK=JO['haekke']; M=np.load(MASK); net={k:unary_union([flade(r) for r in JO['vejnet'][k]]) for k in VEJ}   # kun trin 3 om igen; hække og veje bliver, som de er
     else:
         with ProcessPoolExecutor(5) as ex:
             M=np.zeros((NF*PX,)*2,np.uint8)
             for (i,j),u in ex.map(klasser,FELTER): M[j*PX:(j+1)*PX,i*PX:(i+1)*PX]=u
-            np.save(MASK,M); P('fast og grønt delt'); f=ex.submit(vejnet,VD['veje']); fh=haekke(ex); P('hække'); net=f.result(); fra_vejen(fh,net); V=ret_veje(net); P('veje',{k:round(e.area) for k,e in net.items()})
+            np.save(MASK,M); VD['veje']+=nye_veje(VD['veje']); P('fast og grønt delt'); f=ex.submit(vejnet,VD['veje']); fh=haekke(ex); P('hække'); net=f.result(); fra_vejen(fh,net); V=ret_veje(net); P('veje',{k:round(e.area) for k,e in net.items()})
         # højde og farve på hækken kommer fra den nærmeste måling, der er i forvejen
         gl=[(np.array(h[3:]).reshape(-1,2),h) for h in JO['haekke']]; gm=np.array([p for l,_ in gl for p in l]); gi=np.array([k for k,(l,_) in enumerate(gl) for _ in l]); HK=[]
         for h in fh: q=gl[gi[np.hypot(*(gm-(h.a+h.b)/2).T).argmin()]][1]; HK.append([q[0],round(h.w,2),q[2],*(round(float(c),2) for c in(*h.a,*h.b))])

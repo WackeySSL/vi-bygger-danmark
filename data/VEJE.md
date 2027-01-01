@@ -53,7 +53,9 @@ python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # l�
 | `vejtjek.py` | de tre filer og fotoet | et billede med det tegnede oven på fotoet |
 | `vejlup.py` | fotoet og de rå målinger | ét sted set helt tæt på |
 
-`striber.py` gemmer sine rå målinger i `data/raa/<by>/striber_<område>.json`. Retter du kun i reglerne, kan du sie de gemte målinger igen på få sekunder med `--kun-regler`. Skriver du et eller flere vejnumre fra OpenStreetMap til sidst, prøves kun de veje, og intet gemmes.
+`striber.py` gemmer sine rå målinger i `data/raa/<by>/striber_<område>.json`. Retter du kun i reglerne, kan du sie de gemte målinger igen på få sekunder med `--kun-regler`. Skriver du et eller flere vejnumre fra OpenStreetMap til sidst, prøves kun de veje, og intet gemmes. Med `--gem` måles de veje om og lægges ind mellem de gemte målinger.
+
+Er selve kørebanen tegnet forkert, så ret reglerne i `vejnet()` i `tegn.py` og kør `python data/tegn.py horsens stensballe vejnet`. Det tager et halvt minut og rører ikke hække, træer og haver. Kør derefter scripterne her igen.
 
 ## Sådan tegnes vejen
 
@@ -63,6 +65,19 @@ python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # l�
 - Kørebanen bestemmer. Det, den giver fra sig, når kanten rettes ud, går til fortovet ved siden af.
 - Heller skæres ud af asfalten og hæves.
 
+### Kørebane, cykelsti eller fortov?
+Statens vejkanter deler området i flader, men kortet siger ikke, hvad hver flade er. Det afgør `vejnet()` i `tegn.py`:
+
+| Fladen | Bliver til |
+|---|---|
+| Vejens midterlinje går gennem den på langs, der er vejkant rundt om, og den er befæstet på fotoet | kørebane. Også når vejen er meget bredere, end OpenStreetMap siger, eller midterlinjen ligger skævt |
+| En smal stribe (under 4,2 m) med vejkant på begge sider og ingen midterlinje | fortov eller cykelsti langs vejen, aldrig kørebane |
+| Et langt bånd med vejkant på kun den ene side | fortov med én bredde hele vejen: så langt ud fra kanten, som fotoet viser belægning, højst 4 m. Resten er rabat |
+| En kort, bred og befæstet flade med vejkant | parkering |
+| Den er grøn på fotoet | ikke belægning |
+
+Veje, som OpenStreetMap har, men som mangler i vejfilen, hentes ind af sig selv, også dem, der kun er delvist inde i området.
+
 ### Kantsten
 Der er kantsten dér, hvor kørebanen støder op til et fortov, og rundt om heller.
 
@@ -71,6 +86,8 @@ Der er kantsten dér, hvor kørebanen støder op til et fortov, og rundt om hell
 | Bredde | 13 cm |
 | Højde over kørebanen | 10 cm |
 | Højde ud for en indkørsel | 3 cm |
+
+Kørebane og fortov rettes ud hver for sig og kan ende nogle centimeter fra hinanden. Sprækker under 30 cm lukkes, ellers mangler kantstenen dér.
 
 En indkørsel er et sted, hvor der ligger belægning (fliser, sten) lige bag fortovet. Ligger asfalten helt ud til græs eller hæk uden fortov, tegnes ingen kantsten. Statens kort lægger kørebanens kant dér, hvor kantstenen er, så en vej uden fortov i kortet har som regel heller ingen kantsten i virkeligheden.
 
@@ -84,7 +101,7 @@ For hver 6 meter langs kantstenen måles fortovets farve på luftfotoet og samme
 | `g` græs | over halvdelen er planter | en rabat. Ingen kantsten, intet fortov |
 | `?` skjult | skygge eller træer dækker | som det nærmeste punkt, der kunne måles |
 
-Hvide striber på kørebanen tælles ikke med i kørebanens farve. Lysheden svinger fra punkt til punkt, så hvert punkt får midterværdien af punkterne 30 m til hver side på samme kantsten. Stykker under 8 m får samme slags som naboerne.
+Hvide striber på kørebanen tælles ikke med i kørebanens farve. Lysheden svinger fra punkt til punkt, så hvert punkt får midterværdien af punkterne 30 m til hver side på samme kantsten. Stykker under 8 m får samme slags som naboerne. Det samme gør stykker op til 25 m, når fortovet er ens på begge sider.
 
 **Det her er et skøn.** Målingerne falder ikke i to tydelige grupper. På en vej med lys, gammel asfalt er forskellen mellem fliser og asfalt kun få gråtoner. Ved du, hvad der ligger, så skriv det i rettelserne.
 
@@ -95,7 +112,7 @@ Hvide striber på kørebanen tælles ikke med i kørebanens farve. Lysheden svin
 - Huse skæres fra.
 - Viser skråfotos belægning i hullet, må det være op til 150 m. Viser de græs hele vejen, og er hullet over 12 m, er det rigtigt græs og bliver stående.
 
-Det samme gælder slagsen: et stykke målt som græs mellem to stykker fortov får naboens slags. I Stensballe blev 109 steder lukket, 811 m i alt.
+Det samme gælder slagsen: et stykke målt som græs mellem to stykker fortov får naboens slags. I Stensballe blev 116 steder lukket, 777 m i alt.
 
 Fortovet hælder fra kantstenens top (10 cm) ned til 3,5 cm ved skellet, så det møder haven uden en kant.
 
@@ -353,16 +370,15 @@ Hver af de her kostede en omgang. Læs dem, før du retter i en regel.
 
 Det her er ikke løst endnu. Tag gerne fat:
 
-- **Skråfotos til resten.** `vejskraa.py` ser kun på fortove og pletter. Det samme kan bruges til tern og striber under træer. Af de 375 fortovspunkter i tvivl er 242 stadig "ved ikke", fordi træet dækker fra alle sider, eller stedet ligger i skygge.
+- **Skråfotos til resten.** `vejskraa.py` ser kun på fortove og pletter. Det samme kan bruges til tern og striber under træer. Af de 495 fortovspunkter i tvivl er 333 stadig "ved ikke", fordi træet dækker fra alle sider, eller stedet ligger i skygge.
 - **Fortovets slags er et skøn.** Fliser og asfalt kan ikke altid skelnes på farven. Måske kan de to rækker fliser med brosten imellem ses som striber langs kantstenen på de lodrette fotos.
 - **Cykelsti mellem kantsten og fortov** tegnes som fortov.
 - **Ubrudt linje med en punkteret ved siden af** (Q 41/44 og Q 42/44) findes ikke. Den tegnes som én linje eller som to ubrudte.
 - **Ledelinjer gennem kryds** med en takt midt i reglernes spænd (fx 1 + 2 m) genkendes ikke. De tegnes som pletter.
 - **Tern ved bump, som ikke er i statens kort,** tegnes som pletter og kræver `behold`.
+- **Veje uden målte felter.** Nogle markveje mod nord er tegnet som kørebane, men de hvide pletter er ikke målt dér.
 - **Huller i fortovet ved hjørner** og huller over 75 m lukkes ikke.
 - **En stribe, der deles af et bump,** kan blive målt som streger.
-- **Den store vej langs vandet mod vest** (omkring 2780, 620) er kun halvt tegnet: en del af kørebanen står som græs og fliser.
-- **Vejfilen for Stensballe begynder 190 m inde i området mod vest.** Vejene dér har asfalt og pletter, men ingen striber efter reglerne.
 - **Huller i en ubrudt linje** under træer og biler lukkes ikke. I en rundkørsel ligger den inderste linje derfor i stykker.
 - **Korte stykker midterlinje** med kun to streger (mellem et kryds og et fodgængerfelt) genkendes ikke. De tegnes som pletter, hvis malingen kan ses.
 - **Pile, cykelsymboler, spærreflader og p-båse** tegnes som målte pletter, ikke efter reglerne. Bilag 5 har faste længder for pile og symboler, så de kan tegnes rigtigt, når de er genkendt.

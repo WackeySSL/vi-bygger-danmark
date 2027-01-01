@@ -130,7 +130,7 @@ def stykker(c): # del ved kanten af byen
     return [s for s in out if len(s)>1]
 # målte veje (data/veje/*.json) afløser forløb, bredde og fortov; punkter, der ikke er flyttet, beholder deres nøjagtige sted, så krydsene hænger sammen
 CF['maalt_jord']=[n for n in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/jord/{n}.json.gz')]; CF['maalte_huse']=[n for n in CF.get('maalte_huse',[]) if os.path.exists(f'{HER}/huse/{n}.json')]   # et nyt område er ikke målt endnu
-MVF={fn:json.load(open(f'{HER}/veje/{fn}.json',encoding='utf8'))['veje'] for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}.json')}; MV={v['id']:v for l in MVF.values() for v in l}
+MVF={fn:json.load(open(f'{HER}/veje/{fn}.json',encoding='utf8'))['veje'] for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}.json')}; MV={v['id']:v for l in MVF.values() for v in l}; MO=unary_union([box(x,y,x+b,y+b) for x,y,b in(json.load(gzip.open(f'{HER}/jord/{fn}.json.gz'))['felt'] for fn in MVF)]) if MVF else Polygon()   # MO: de målte områder
 for e in V+[e for e in L if tag(e,'railway')=='rail' and tag(e,'highway') is None]:
     if 'geometry' not in e: continue
     t=e.get('tags',{}); hw=t.get('highway'); c=pts(e['geometry'])
@@ -146,13 +146,16 @@ for e in V+[e for e in L if tag(e,'railway')=='rail' and tag(e,'highway') is Non
         try: w=float(t['width']) if 2<float(t.get('width',0))<16 else w
         except ValueError: pass
         fl_=(1 if t.get('oneway')=='yes' or t.get('junction')=='roundabout' else 0)|(2 if t.get('bridge') else 0)|(4 if k in(1,2,3,5,6) and t.get('sidewalk') not in('no','none') else 0)|(8 if t.get('lit')=='yes' or (k in(2,3,5) and t.get('lit')!='no') else 0)|(16 if t.get('service')=='parking_aisle' else 0)|(32 if t.get('junction')=='roundabout' else 0)|(64 if t.get('access') in('private','no') else 0)
+        ude=(w,fl_)
         if mv and 'asfalt' in mv: w=float(np.mean(mv['asfalt'])); fl_=fl_&~4|(4 if mv.get('fortov') else 0)|128   # 128: tegnes som målte flader
         elif mv and 'bredde' in mv: w=mv['bredde']
         ms=t.get('maxspeed',''); sp=int(ms) if ms.isdigit() else {1:80,2:50,3:50,4:60,5:40,6:15,7:20}.get(k,0)
     elif t.get('railway')=='rail': k,w,fl_,sp=12,3,0,0
     elif t.get('waterway') in('river','stream','ditch','canal') and not t.get('tunnel'): k,w,fl_,sp=13,{'river':7,'canal':5,'stream':2.2}.get(t['waterway'],1.2),0,0
     else: continue
-    for s in stykker(c):
+    dl=[(w,fl_,s) for s in stykker(c)]
+    if fl_&128 and not (l_:=LineString(c)).within(MO): dl=[(w_,f_,s) for (w_,f_),g_ in(((w,fl_),l_.intersection(MO)),(ude,l_.difference(MO))) for e_ in getattr(g_,'geoms',[g_]) if e_.geom_type=='LineString' and e_.length>.5 for s in stykker(list(e_.coords))]   # uden for det målte område tegnes vejen som alle andre veje
+    for w,fl_,s in dl:
         VL.append((k,w,fl_,LineString(s))); vh.append((k,fl_,round(w*10),sp)); vn+=[nv(t.get('name','') if k<12 else ''),len(s)]; vc+=[round((v-o)*Q) for q in s for v,o in zip(q,(X0,Y0))]
 ud['VEJ']=dict(n=len(vh),h=enc(np.array(vh,'u1').T),i=enc(np.array(vn,'<u2')),c=enc(np.diff(np.array(vc,'<i4').reshape(-1,2),axis=0,prepend=0).astype('<i2').T)); P0('veje',len(vh),len(vc)//2,'punkter',{k:len(v)//1024 for k,v in ud['VEJ'].items() if k!='n'})
 KOER=[(l.buffer(w/2+.9),k) for k,w,f,l in VL if k<=8]; KT=STRtree([a for a,_ in KOER])
