@@ -105,6 +105,9 @@ Kantsten, fortovets slags og striber ligger i fire filer ved siden af, som laves
 - `data/veje/<område>_striber.json`: striberne, genkendt og sat på reglernes mål: linjer på langs med bredde og takt, fodgængerfelter, tern ved bump og hajtænder. Laves af `data/striber.py`
 - `data/veje/<område>_skraa.json`: svar fra skråfotos dér, hvor de andre målinger er i tvivl. Laves af `data/vejskraa.py`
 - `data/veje/<område>_kant.json`: hvor mange cm jorden springer op ved kørebanens kant, målt i højdemodellen. Laves af `data/kantmaal.py`
+- `data/veje/<område>_pbaase.json`: p-båsenes streger. Laves af `data/pbaase.py`
+- `data/veje/<område>_broer.json`: broernes åbning, bredde og stil. Laves af `data/broer.py`
+- `data/veje/<område>_udstyr.json`: gadelygter og vejskilte. Laves af `data/vejudstyr.py`
 - `data/veje/<område>_ret.json`: rettelser lavet i hånden. De lægges oven på de to andre filer og overlever, at scriptene køres igen
 
 **Det er ikke sikkert:** fortovets slags er et skøn ud fra farven. Striber, der ikke kan genkendes (pile, symboler og spærreflader), tegnes, som de er målt på fotoet.

@@ -40,6 +40,9 @@ python data/vejting.py horsens stensballe                          # heller, ris
 python data/striber.py horsens stensballe --noegle ~/noegle.txt    # striberne, cirka 5-10 minutter første gang
 python data/vejskraa.py horsens stensballe --noegle ~/noegle.txt   # ser efter fra siden, hvor de andre er i tvivl, cirka 6-10 minutter
 python data/kantmaal.py horsens stensballe                         # kantstenenes højde, et par sekunder. Første gang hentes cirka 50 MB
+python data/pbaase.py horsens stensballe --noegle ~/noegle.txt     # p-båsene, cirka 30 minutter
+python data/broer.py horsens stensballe                            # broerne, et par sekunder
+python data/vejudstyr.py horsens stensballe                        # gadelygter og vejskilte, et par sekunder
 python data/byg.py horsens                                         # bygger kortet
 python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # lægger resultatet oven på fotoet
 ```
@@ -50,8 +53,11 @@ python data/vejtjek.py horsens stensballe 4397 1143 --noegle ~/noegle.txt   # l�
 | `striber.py` | de lodrette fotos og de hvide pletter fra `maerker.py` | `data/veje/<område>_striber.json` |
 | `vejskraa.py` | fotos oppefra og fra fire sider, `_ting.json` og de hvide pletter | `data/veje/<område>_skraa.json` |
 | `kantmaal.py` | Danmarks Højdemodel, ét punkt for hver 40 cm | `data/veje/<område>_kant.json` |
+| `pbaase.py` | de lodrette fotos og pladserne fra OpenStreetMap | `data/veje/<område>_pbaase.json` |
+| `broer.py` | OpenStreetMap og broernes kanter i statens kort | `data/veje/<område>_broer.json` |
+| `vejudstyr.py` | masterne i statens kort, OpenStreetMap og striberne | `data/veje/<område>_udstyr.json` |
 | dig | det, du kan se er forkert | `data/veje/<område>_ret.json` |
-| `byg.py` med `vejflader.py` | alle fem filer | `side/<by>.json` |
+| `byg.py` med `vejflader.py` | alle filerne | `side/<by>.json` |
 | `vejtjek.py` | de tre filer og fotoet | et billede med det tegnede oven på fotoet |
 | `vejlup.py` | fotoet og de rå målinger | ét sted set helt tæt på |
 
@@ -241,6 +247,70 @@ De pletter, der ikke blev til en linje eller et mærke, tegnes, som de er målt.
 
 Af 4071 målte pletter er 768 tilbage som pletter i Stensballe. Resten er blevet til rigtige linjer og mærker eller er sorteret fra.
 
+### P-båse
+
+En lys streg på en p-plads kan være en bil, en kantsten eller en fuge mellem to fliser. Derfor tæller en streg kun, når den står på række med andre:
+
+| Regel | Mål |
+|---|---|
+| Afstand mellem stregerne | 2,2-2,7 m, ens i hele rækken |
+| Stregernes længde | 3,7-11,5 m. De lange er to båse, der støder op til hinanden |
+| Streger i en række | mindst fire, og mindst 60 % af rækkens pladser skal være set på fotoet |
+| Mangler der en streg inde i rækken | den tegnes med: dér holder der en bil |
+| Ud over rækkens ender | der gættes ikke |
+| Uden for de p-pladser, OpenStreetMap kender | mindst én række på syv streger. Ellers er det tit en indkørsel med store fliser |
+| Bredde på kortet | 10 cm |
+
+Mangler der belægning under en række, lægges den på, også i gangen mellem to rækker. De parkerede biler holder i båsene.
+
+60 %-reglen er der på grund af træerne. Under en krone er der så mange lyse prikker, at nogle af dem altid står med den rigtige afstand.
+
+### Broer
+
+En bro må ikke løfte jorden under sig. Ellers bliver den til en dæmning. Sådan gør vi:
+
+1. OpenStreetMap siger, hvilke veje og stier der er en bro.
+2. Statens kort har en streg langs hver side af broen. Det stykke, der ligger tættest på vejen, er åbningen. Stregerne knækker udad, hvor væggene begynder.
+3. `byg.py` jævner vejene som altid og graver så åbningen ud: til 2,2 m under vandet, eller ned til den nederste vej.
+4. Vandet på kortet går hele vejen under broen.
+5. Siden tegner dækket, væggene og rækværket. Dækket går 3,3 m ind over land i hver ende, for terrænet har kun et punkt for hver 1,5 m og kan ikke være lodret.
+
+| Under broen | Sådan tegnes den |
+|---|---|
+| vand, vej ovenpå | fortov, kantsten og striber fortsætter hen over dækket |
+| vej, vej ovenpå | den øverste vejs striber må ikke ligge på den nederste vej |
+| vådt stykke, ingen kanter i statens kort | en gangbro af brædder lige over jorden |
+
+Kortene ved ikke, hvordan en bro ser ud. Se den på et skråfoto fra siden, og skriv stilen i `<område>_ret.json`: `"broer": {"<nummer i OpenStreetMap>": {"stil": "gitter", "grund": "..."}}`. Stilene er `beton`, `gitter` (stål med gitter i siden), `hvid` (hvidt rækværk) og `trae` (brædder uden rækværk).
+
+### Gadelygter
+
+Lygterne står, hvor statens kort har målt en mast, og OpenStreetMap siger, at den er en lygte. Armen vender ind over den nærmeste vej. Står masten ved en sti og ikke ved en vej, vender den ind over stien.
+
+| Lygte | Højde | Arm |
+|---|---|---|
+| Stor vej | 8 m | 1,7 m |
+| Villavej | 5,6 m | 1 m |
+| Sti | 4 m | 0,6 m |
+| På en midterhelle | 8 m | en arm til hver side |
+
+Højderne er skøn. Uden for de målte områder står lygterne efter en regel med fast afstand.
+
+### Vejskilte
+
+Skiltenes plads findes ikke i de åbne kort. De sættes efter reglerne ud fra det, der er målt på vejen, og kan stå anderledes i virkeligheden:
+
+| Skilt | Hvor |
+|---|---|
+| Vigepligt | til højre ved hajtænderne, eller hvor OpenStreetMap har vigepligt |
+| Fodgængerfelt | til højre, 2 m før feltet, i begge retninger |
+| Pil til højre | på begge ender af en smal helle midt på vejen |
+| Busstop og byskilt | fra OpenStreetMap |
+| Fartgrænse | hvor grænsen skifter i OpenStreetMap |
+| Vejnavn | på hjørnet, hvor vejen går ud fra en større vej |
+
+Alle skilte står mindst en halv meter fra kørebanen og aldrig i et hus.
+
 ## Filerne
 
 ### `data/veje/<område>_ting.json`
@@ -251,7 +321,7 @@ Af 4071 målte pletter er 768 tilbage som pletter i Stensballe. Resten er blevet
  "bump":   [[x, y, x, y, ...]],
  "fortov": [[x, y, "f"]]}
 ```
-Alle tal er kortets meter: x mod øst og y mod nord fra byens midte. Riste og master gemmes, men tegnes ikke endnu.
+Alle tal er kortets meter: x mod øst og y mod nord fra byens midte. Ristene gemmes, men tegnes ikke endnu. Masterne bruges af `vejudstyr.py`.
 
 ### `data/veje/<område>_striber.json`
 ```json
@@ -297,10 +367,11 @@ De to filer ovenfor skrives forfra, hver gang scriptene kører. Rettelser skrive
 ```
 - `fortov` giver alle målepunkter i omkredsen den slags, du skriver.
 - `fjern` fjerner striber og pletter i omkredsen. En linje, der går videre ud af omkredsen, bliver stående dér. Med `"kun": "regel"` fjernes kun det, der er tegnet efter reglerne, og malingen tegnes i stedet, som den er målt.
+- `ikke_belaegning` fjerner belægning inden for et omrids. Nedslidt græs i en hestefold kan ligne grus på fotoet.
 - `behold` beholder målte pletter i omkredsen, også når de ellers ville blive sorteret fra.
 - `linjer` og `maerker` skrives i samme form som i stribe-filen.
 
-Eksemplet under `behold` er fra Stensballe, som har én `fjern` og fem `behold`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
+Eksemplet under `behold` er fra Stensballe, som har både `fjern`, `behold`, `ikke_belaegning` og `broer`. Skriv altid en kort grund. Skriv aldrig noget om personer eller private forhold.
 
 ### På siden
 `byg.py` pakker kantstenene i `kant` for hvert målt område: linjer delt i felter på 125 m med slags, punkter, fortovets bredde og kantstenens højde. `side/by.js` bygger kantsten, fortov og striber som rigtige flader inden for 250 m fra den, der ser (120 m på små skærme). Længere væk er de malet i jordens billede. Det koster næsten ingenting: nede på gaden blev det til under 10 tusind trekanter mere ud af 1-2 millioner, og tiden pr. billede var den samme før og efter. `B.løft(x, y)` siger, hvor meget fortovet er hævet i et punkt, så den, der går, kommer op på fortovet.
@@ -389,7 +460,10 @@ Det her er ikke løst endnu. Tag gerne fat:
 - **Stoplinjer** genkendes ikke. De kan skrives i hånden.
 - **Smal linje helt ude ved kanten** kan være kantstenens lyse overside. På en vej med midterlinje tegnes den som kantlinje.
 - **Sænket kantsten** findes kun, hvor der ligger belægning bag fortovet. Ved fodgængerfelter er kantstenen ikke sænket.
-- **Riste og master** fra statens kort er gemt, men tegnes ikke. Lygtepælene står stadig efter en regel.
+- **Riste** fra statens kort er gemt, men tegnes ikke.
+- **Broer uden for de målte områder** tegnes ikke endnu. Dér går vejen hen over en dæmning.
+- **Skilte fra virkeligheden.** De står efter reglerne. En liste med rigtige skilte fra gaden ville være bedre.
+- **Spærreflader og pile på p-pladser** tegnes kun, hvor asfalten er mørk.
 - **Kantsten langs græs uden fortov** tegnes ikke. Højdemodellen viser et spring mange af stederne, men en skråning giver også et spring, så det skal prøves mod fotos først.
 - **Motorveje** er ikke prøvet (linjer på 15 cm og 6 + 6 m).
 - **Uden for de målte områder** er veje og fortove stadig skøn ud fra OpenStreetMap.

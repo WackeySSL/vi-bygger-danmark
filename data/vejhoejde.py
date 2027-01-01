@@ -1,6 +1,6 @@
 # Gør vejene jævne: hver vej får en rolig højde på langs og er flad på tværs. Bruges af byg.py.
 # Hele vejnettet regnes ud på én gang, så veje, der mødes, har samme højde i krydset. Terrænet ved siden af glider over i vejen.
-# Går en vej på en bro over en anden vej, ligger den nederste fladt hele vejen under, og broen gives videre til siden, som tegner den.
+# Går en vej på en bro over en anden vej (broer.py), ligger den nederste fladt hele vejen under. Broen selv løfter ikke jorden. Hullet under broerne graves bagefter af broer.hul().
 import collections
 import numpy as np
 from scipy.ndimage import map_coordinates
@@ -35,11 +35,6 @@ def net(veje,ramme,ds=4.):   # punkter hen ad vejene; punkter, som flere veje de
             n=[k for i,k in enumerate(n) if not i or k!=n[i-1]]
             if len(n)>1: W.append((s,halv(v),n,e))
     return np.array(P),W
-def broer(veje,bro):   # veje på bro, der går hen over en anden vej. bro: numrene på de veje, der er en bro
-    L=[LineString(v['linje']) for v in veje]; ud=[]
-    for i,v in enumerate(veje):
-        if v['id'] in bro and slags(v)=='vej' and any(j!=i and slags(u) and L[i].crosses(L[j]) and not {tuple(p) for p in v['linje']}&{tuple(p) for p in u['linje']} for j,u in enumerate(veje)): ud.append(i)
-    return ud
 def hoejder(P,W,h,laas):   # laas: punkter uden et mål, som regnes ud fra resten
     T=[]; naboer=collections.defaultdict(list)
     for s,b,n,_ in W:
@@ -54,10 +49,10 @@ def hoejder(P,W,h,laas):   # laas: punkter uden et mål, som regnes ud fra reste
     for _ in range(6):   # hvor vejen kommer for langt fra det målte, er det en rigtig bakke, og så får den lov at bue mere
         f=L**2/np.sqrt(m); D=coo_matrix((np.r_[f/h1,-f/h1-f/h2,f/h2],(np.r_[r,r,r],np.r_[a,b,c])),shape=(len(a),len(P))).tocsr(); z=spsolve((D.T@D+coo_matrix((w,(np.arange(len(P)),)*2))).tocsc(),w*h); e=np.where(laas,0,np.abs(z-h)); stor=np.array([e[n].max() for n in naer])>TAAL; L=np.where(stor[b],np.maximum(L*.7,3.),L)
     return z
-def jaevn(veje,hoejde,X,Y,g,ramme,bro=(),huse=(),P0=print):   # hoejde(x,y): det målte terræn. X,Y,g: nettet, som siden tegner. Svarer med det nye net og broerne
+def jaevn(veje,hoejde,X,Y,g,ramme,bro=(),huse=(),P0=print):   # hoejde(x,y): det målte terræn. X,Y,g: nettet, som siden tegner. bro: broerne fra broer.py. Svarer med det nye net
     P,W=net(veje,ramme)
-    if not W: return g,[]
-    N=np.zeros_like(P); b_=np.zeros(len(P)); BR=broer(veje,set(bro)); laas=np.zeros(len(P),bool); LB={i:LineString(veje[i]['linje']) for i in BR}; ende={n[k] for *_,n,e in W if e in LB for k in(0,-1)}
+    if not W: return g
+    N=np.zeros_like(P); b_=np.zeros(len(P)); over={r['id'] for r in bro if r['under']!='vand'}; BR=[i for i,v in enumerate(veje) if v['id'] in over]; laas=np.zeros(len(P),bool); LB={i:LineString(veje[i]['linje']) for i in BR}; ende={n[k] for *_,n,e in W if e in LB for k in(0,-1)}
     for s,b,n,e in W:
         v=np.gradient(P[n],axis=0); v/=np.maximum(np.hypot(*v.T),1e-6)[:,None]; N[n]=np.c_[-v[:,1],v[:,0]]; b_[n]=b
         for i,l in LB.items():
@@ -80,9 +75,4 @@ def jaevn(veje,hoejde,X,Y,g,ramme,bro=(),huse=(),P0=print):   # hoejde(x,y): det
                 o=np.flatnonzero(np.isfinite(d[:,c])); i=nr[k[o,c]]; a,v=p[i],p[i+1]-p[i]; t=((x[o]-a[:,0])*v[:,0]+(y[o]-a[:,1])*v[:,1])/np.maximum((v*v).sum(1),1e-9); fri=(i==len(p)-2)&(t>1)&(n[-1] in ende)|(i==0)&(t<0)&(n[0] in ende); t=np.clip(t,0,1); dd=np.where(fri,1e9,np.hypot(x[o]-a[:,0]-v[:,0]*t,y[o]-a[:,1]-v[:,1]*t)); bedre=dd<bd[o]; bd[o[bedre]]=dd[bedre]; bz[o[bedre]]=(q[i]+(q[i+1]-q[i])*t)[bedre]
             i=ib[S].ravel(); u=under[S].ravel(); t=np.clip((bd-b-np.where(i,.6,pl*(1-.8*u)))/np.where(i,3.5,gl*(1-.5*u)),0,1); w=1-t*t*(3-2*t); w=np.minimum(w,np.maximum(hus[S].ravel(),1-np.clip((bd-b-.4)/2.4,0,1))); u=w/(bd*bd+.1)**2; f=(j1-j0,i1-i0); su[S]+=u.reshape(f); sv[S]+=(u*bz).reshape(f); mx[S]=np.maximum(mx[S],w.reshape(f))
         ud=np.where(su>0,ud*(1-mx)+mx*sv/np.where(su>0,su,1),ud); under=np.maximum(under,mx)
-    BU=[]
-    for i,l in LB.items():   # broen rækker lidt ind over kanten i begge ender
-        n=next((n for *_,n,e in W if e==i),None)
-        if n is None: continue
-        p=P[n]; a,c=[q+(q-r_)/np.hypot(*(q-r_))*3 for q,r_ in((p[0],p[1]),(p[-1],p[-2]))]; H=lambda q:float(np.squeeze(map_coordinates(ud,[[(q[1]-Y[0,0])/st],[(q[0]-X[0,0])/st]],order=1))); BU.append(dict(p=[round(float(c_),2) for q in(a,*p,c) for c_ in q],z=[round(float(q),2) for q in(H(a),*z[n],H(c))],b=round(halv(veje[i])+1,2)))
-    P0('jævne veje',len(W),'stykker, flyttet i gennemsnit',round(float(np.abs(z-h)[~laas].mean()),3),'m, mest',round(float(np.abs(z-h)[~laas].max()),2),'m,',len(BU),'broer'); return ud,BU
+    P0('jævne veje',len(W),'stykker, flyttet i gennemsnit',round(float(np.abs(z-h)[~laas].mean()),3),'m, mest',round(float(np.abs(z-h)[~laas].max()),2),'m'); return ud

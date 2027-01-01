@@ -8,7 +8,7 @@ from shapely.ops import polygonize,unary_union,nearest_points
 from PIL import Image,ImageDraw
 from shapely import make_valid,affinity,STRtree,contains_xy
 from scipy.ndimage import map_coordinates,gaussian_filter,maximum_filter,label
-HER=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HER); import vejflader,vejhoejde,former; BY=sys.argv[1] if len(sys.argv)>1 else 'horsens'; CF=json.load(open(f'{HER}/byer/{BY}.json',encoding='utf8')); RAA=f'{HER}/raa/{BY}/'; UD=f'{HER}/../side/{BY}.json'; T0=time.time(); P0=lambda *a:print(f'{time.time()-T0:5.1f}s',*a,flush=True)
+HER=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HER); import vejflader,vejhoejde,former,broer; BY=sys.argv[1] if len(sys.argv)>1 else 'horsens'; CF=json.load(open(f'{HER}/byer/{BY}.json',encoding='utf8')); RAA=f'{HER}/raa/{BY}/'; UD=f'{HER}/../side/{BY}.json'; T0=time.time(); P0=lambda *a:print(f'{time.time()-T0:5.1f}s',*a,flush=True)
 LA0,LO0=CF['midte']; HX,HY=CF['halv']; KX=111320*math.cos(math.radians(LA0))*1.0023; KY=111340; X0,X1,Y0,Y1=-HX,HX,-HY,HY; Q=min(5,int(65535/(2*max(HX,HY))*4)/4)   # meter fra byens midte, op til 5 enheder pr. meter
 if Q<3: sys.exit('Byen er for stor: højst 10 km til hver side')
 xy=lambda la,lo:((lo-LO0)*KX,(la-LA0)*KY); ll=lambda x,y:(LA0+y/KY,LO0+x/KX)
@@ -65,8 +65,10 @@ for e in L:
         g=np.array(f.convex_hull.exterior.coords); lv=CF.get('vandstand',{}).get(tag(e,'name')); lv=lv if lv is not None else float(np.percentile(ter(g[:,0],g[:,1]),12)); vand.append((f,lv))
 VEJ={'motorway':(1,9),'trunk':(1,9),'primary':(1,9),'secondary':(2,8.4),'tertiary':(3,7.4),'unclassified':(4,5.6),'residential':(5,6),'living_street':(6,5.4),'pedestrian':(6,5.5),'service':(7,3.7),'cycleway':(8,2.4),'footway':(9,1.9),'path':(10,1.7),'track':(10,2.8),'bridleway':(10,2),'steps':(11,1.8)}
 for k in list(VEJ): VEJ.setdefault(k+'_link',(VEJ[k][0],5.5))
-bro=unary_union([LineString(pts(e['geometry'])).buffer(VEJ[tag(e,'highway')][1]/2+2.5) for e in V if tag(e,'bridge') and tag(e,'highway') in VEJ and 'geometry' in e and VEJ[tag(e,'highway')][0]<8])
+MB=[r for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}_broer.json') for r in json.load(open(f'{HER}/veje/{fn}_broer.json',encoding='utf8'))['broer']]; MBI={r['id'] for r in MB}   # broerne i de målte områder (broer.py): vandet går hele vejen under dem
+bro=unary_union([LineString(pts(e['geometry'])).buffer(VEJ[tag(e,'highway')][1]/2+2.5) for e in V if e['id'] not in MBI and tag(e,'bridge') and tag(e,'highway') in VEJ and 'geometry' in e and VEJ[tag(e,'highway')][0]<8])
 VP=[]
+for r in [r for r in MB if r['under']=='vand']: k=min(range(len(vand)),key=lambda k:vand[k][0].distance(broer.flade(r,.1))); vand[k]=(make_valid(vand[k][0].union(broer.flade(r,.1))),vand[k][1])
 for f,lv in vand:
     f=f.intersection(VIS).difference(bro).simplify(.7)
     for p in dele(f):
@@ -107,10 +109,11 @@ for k_,(a,b,c,d) in enumerate(CF.get('fint_terraen',[])):
         if x1<a or x0>c or y1<b or y0>d: continue
         i=contains_xy(p,X,Y); g=np.where(i,np.minimum(g,lv-2.2),g); lav|=i
     for n_ in CF.get('maalt_jord',[])[k_:k_+1]:   # vejene bliver jævne og flade på tværs
-        if os.path.exists(f'{HER}/veje/{n_}.json'): g,b_=vejhoejde.jaevn(json.load(open(f'{HER}/veje/{n_}.json',encoding='utf8'))['veje'],lambda x,y:map_coordinates(A,[np.asarray(y)-b,np.asarray(x)-a],order=1,mode='nearest'),X,Y,g,(a,b,c,d),[e['id'] for e in V if tag(e,'bridge')],[f for f in map(flade,B) if f is not None and f.intersects(box(a,b,c,d))],P0); BROER+=b_
+        if os.path.exists(f'{HER}/veje/{n_}.json'): g=vejhoejde.jaevn(json.load(open(f'{HER}/veje/{n_}.json',encoding='utf8'))['veje'],lambda x,y:map_coordinates(A,[np.asarray(y)-b,np.asarray(x)-a],order=1,mode='nearest'),X,Y,g,(a,b,c,d),MB,[f for f in map(flade,B) if f is not None and f.intersects(box(a,b,c,d))],P0); BROER+=broer.hul([r for r in MB if a<r['p'][0]<c and b<r['p'][1]<d],X,Y,g,VP); P0('broer',len(BROER),[(r['stil'],r['under'],r['z'],r['bund']) for r in BROER])
     i0,j0=round((a-X0)/ST),round((b-Y0)/ST); s=(slice(j0,j0+(g.shape[0]-1)//FT+1),slice(i0,i0+(g.shape[1]-1)//FT+1)); gl=map_coordinates(G,[(Y-Y0)/ST,(X-X0)/ST],order=1,mode='nearest'); v=np.clip(np.minimum.reduce([X-a,c-X,Y-b,d-Y])/75,0,1); g=gl*(1-v)+g*v; G[s]=g[::FT,::FT]
     FG.append((a,b,st,g)); q=np.round((g+20)*50).astype('<i4'); q=np.diff(np.diff(q,axis=1,prepend=0),axis=0,prepend=0); FIN.append(dict(x=a,y=b,st=st,w=g.shape[1],h=g.shape[0],z=enc(q.astype('<i2')))); P0('fint terræn',g.shape,len(FIN[-1]['z'])//1024,'KB')
-ud['FIN']=FIN; ud['BROER']=BROER
+ud['FIN']=FIN; ud['BROER']=BROER; US=[json.load(open(f'{HER}/veje/{fn}_udstyr.json',encoding='utf8')) for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}_udstyr.json')]; ud['LYGTER']=[q for u in US for q in u['lygter']]; ud['SKILTE']=[q for u in US for q in u['skilte']]   # gadelygter og vejskilte (vejudstyr.py)
+ud['BAASE']=[q for fn in CF.get('maalt_jord',[]) if os.path.exists(f'{HER}/veje/{fn}_pbaase.json') for q in json.load(open(f'{HER}/veje/{fn}_pbaase.json',encoding='utf8')).get('baase',[])]   # her kan en bil holde (pbaase.py)
 H=np.round((G+20)*20).astype('<i4'); ud['HOJDE']=dict(w=len(gx),h=len(gy),z=enc(np.diff(H,axis=1,prepend=0).astype('<i2'))); P0('terræn',G.shape,len(ud['HOJDE']['z'])//1024,'KB',G.min(),G.max())
 def Hn(x,y): return map_coordinates(G,[(np.asarray(y)-Y0)/ST,(np.asarray(x)-X0)/ST],order=1,mode='nearest')
 def Hj(x,y):   # jordens højde, som siden tegner den: det fine net, hvor det findes
@@ -339,6 +342,14 @@ k=(TR[:,0]>X0+5)&(TR[:,0]<X1-5)&(TR[:,1]>Y0+5)&(TR[:,1]<Y1-5); TR=TR[k]; P0('kro
 MJ=[felter.laeg(json.load(gzip.open(f'{HER}/jord/{fn}.json.gz')),HER,fn) for fn in CF.get('maalt_jord',[])]; HV=STRtree([p for p,_ in VP])
 TR=np.c_[TR,np.full((len(TR),2),255.)]; HSP={}; LAG={}; STI={}; LOV=[]; from shapely import points   # felt 5 og 6: farve og art efter luftfotoet, 255 = ikke målt
 for fn,m in zip(CF.get('maalt_jord',[]),MJ):
+    if os.path.exists(f'{HER}/veje/{fn}_ret.json'):   # steder, hvor nogen har set efter på fotoet, og det ikke er belægning
+        for r in json.load(open(f'{HER}/veje/{fn}_ret.json',encoding='utf8')).get('ikke_belaegning',[]):
+            om=Polygon(r['omrids']); ny=[]
+            for k,*q in m.get('belaegning',[]):
+                e=make_valid(Polygon(np.array(q[0]).reshape(-1,2),[np.array(h).reshape(-1,2) for h in q[1:]]))
+                if not e.intersects(om): ny.append([k,*q]); continue
+                ny+=[[k,*[np.round(np.array(c.coords)[:-1],2).ravel().tolist() for c in(p.exterior,*p.interiors)]] for p in vejflader.poly(e.difference(om)) if p.area>2]
+            m['belaegning']=ny
     x0,y0,br=m['felt']; rm=box(x0-40,y0-40,x0+br+40,y0+br+40); bt=STRtree([Polygon(np.array(b[1]).reshape(-1,2)).buffer(0) for b in m.get('belaegning',[])]) if m.get('belaegning') else None
     ap=f'{HER}/felter/{fn}_asfalt.json'   # store flader med mørk asfalt (asfalt.py) får deres egen klasse
     if bt is not None and os.path.exists(ap):
@@ -353,7 +364,7 @@ for fn,m in zip(CF.get('maalt_jord',[]),MJ):
             if not rm.contains(q.centroid): continue
             k=int(bt.nearest(q)) if bt is not None else -1; kl=m['belaegning'][k][0] if k>=0 and bt.geometries[k].distance(q)<4 else 'graa'; m['belaegning'].append([kl,[round(c,2) for pt in q.buffer(.3,join_style='mitre').exterior.coords[:-1] for c in pt]])
     vfil=lambda n:json.load(open(f'{HER}/veje/{fn}_{n}.json',encoding='utf8')) if os.path.exists(f'{HER}/veje/{fn}_{n}.json') else None   # vejens ting (vejting.py), de genkendte striber (striber.py) og rettelser lavet i hånden (<område>_ret.json)
-    m['lag'],g,m['kant']=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0,vfil('ting'),vfil('striber'),vfil('ret'),vfil('skraa'),vfil('kant')); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['fortova'].buffer(-.15),g['helle'],g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)]); STI[fn]=unary_union([g['sti'],g['stigrus']])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
+    m['lag'],g,m['kant']=vejflader.flader(MVF.get(fn,[]),m,[BT.geometries[k] for k in BT.query(rm)],*([f.intersection(rm) for kl,f in A if kl in q and f.intersects(rm)] for q in((2,3),(1,4,6,7,8,9),(13,))),P0,vfil('ting'),vfil('striber'),vfil('ret'),vfil('skraa'),vfil('kant'),vfil('pbaase'),vfil('broer')); LAG[fn]=unary_union([g['fortov'].buffer(-.15),g['fortova'].buffer(-.15),g['helle'],g['asfalt'].buffer(.3),g['vejgrus']]); HSP[fn]=unary_union([g['asfalt'].buffer(-.25),g['vejgrus'].buffer(-.25)]); STI[fn]=unary_union([g['sti'],g['stigrus']])   # hække, der er målt på fotoet, må stå op ad fortovet, men ikke på kørebanen
     # traktorspor og græstotter ligner buske fra luften: på marker og langt fra huse tæller kun det, der er stort nok
     mk=make_valid(unary_union([f for kl,f in A if kl==1])).buffer(-6); t=np.array(m['traeer'],float).reshape(-1,6); lv=~np.isin(np.arange(len(t)),BT.query(points(t[:,0],t[:,1]),predicate='dwithin',distance=38)[0]); t=t[~((contains_xy(mk,t[:,0],t[:,1])|lv)&((t[:,2]<3.4)|(t[:,3]<1.6)))]; P0('buske uden for haverne fjernet',len(m['traeer'])-len(t))
     dk=make_valid(unary_union([Polygon(p) for p in m['daekning']])); t[:,4]+=len(LOV); TR=np.concatenate([TR[~contains_xy(dk,TR[:,0],TR[:,1])],t]); m['lov0']=len(LOV); LOV+=m.get('farver',[])

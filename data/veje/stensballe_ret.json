@@ -9,5 +9,14 @@
   {"punkt": [4067, 565], "radius": 6, "grund": "Tulipanparken: rigtige tern ved et bump, som ikke er med i statens kort."}
  ],
  "linjer": [],
- "maerker": []
+ "maerker": [],
+ "broer": {
+  "89903573": {"stil": "gitter", "grund": "Gangbro af stål med gitter i siderne. Set på skråfoto."},
+  "33004140": {"stil": "hvid", "grund": "Smal stibro med hvidt rækværk. Set på skråfoto."},
+  "1299342231": {"stil": "trae", "grund": "Gangbro af brædder uden rækværk hen over et vådt stykke. Set på skråfoto."}
+ },
+ "ikke_belaegning": [
+  {"omrids": [[4676.9, 1588.1], [4676.9, 1592.2], [4717.5, 1606.3], [4748.4, 1617.7], [4753.2, 1614.1], [4774.4, 1582.4], [4810.1, 1529.6], [4802.0, 1518.2], [4759.8, 1528.8], [4725.6, 1536.9], [4715.1, 1554.8], [4696.4, 1576.8]], "grund": "Folde til heste. Nedslidt græs blev læst som belægning."},
+  {"omrids": [[4652.5, 1590.6], [4652.5, 1645.0], [4792.2, 1645.0], [4748.4, 1623.5]], "grund": "Folde til heste nord for markvejen. Nedslidt græs blev læst som belægning."}
+ ]
 }

@@ -234,14 +234,19 @@ def private(ij):
     for a,o in enumerate(find_objects(lab),1):
         if o is None or s[a]<125: continue
         z=lab[o]==a; v=np.argwhere(z)[0]; gj,gi=o[0].start+v[0],o[1].start+v[1]; kant=min(o[0].start,o[1].start)==0 or max(o[0].stop,o[1].stop)==n
-        if not kant and not(q0<=gj<n-q0 and q0<=gi<n-q0): continue
+        anden=not kant and not(q0<=gj<n-q0 and q0<=gi<n-q0)   # fladen hører til nabofeltet. Men når den for naboen går ud over kanten, klipper naboen den af, og så mangler stykket her
+        if anden and not z[max(0,q0-o[0].start):max(0,n-q0-o[0].start),max(0,q0-o[1].start):max(0,n-q0-o[1].start)].any(): continue
         ar=s[a]*ST*ST; ma=np.bincount(mt[o][z],minlength=4); ho=int(ma.argmax()); af=fj[o][z].min(); ved=(naer[o]&z).any()
-        if (not ved and (af>35 or ar<15)) or (ho==3 and (ar>400 or af>20)): continue   # bar jord og langt fra huse: ikke belægning
+        nej=(not ved and (af>35 or ar<15)) or (ho==3 and (ar>400 or af>20))   # bar jord og langt fra huse: ikke belægning
+        if nej and not(kant and ar<8000): continue
         p=tuple(slice(max(0,e.start-6),min(n,e.stop+6)) for e in o); z=lab[p]==a
         if ho==2 and (z&(fj[p]>2)).sum()*ST*ST<10: ho=0   # smal rød stribe ved muren er tagets kant
         z|=binary_dilation(z,iterations=3)&(r|hus)[p]; ox,oy=x0+p[1].start*ST,y0+p[0].start*ST; g=omrids(z,ox,oy)
         if g.is_empty: continue
-        c=g.representative_point(); ax=akse(c.x,c.y); h=kantet(lige(g,ax),ax); ud.append((SLAGS[ho],h)) if not kant else ud.append((SLAGS[ho],h:=h.intersection(box(x0+R,y0+R,x0+W-R,y0+W-R))))
+        c=g.representative_point(); ax=akse(c.x,c.y); h=kantet(lige(g,ax),ax)
+        if nej: h=h.intersection(box(x0+R,y0+R,x0+W-R,y0+W-R)); ud+=[('?',h)] if h.area>15 else []; continue   # fladen fortsætter i nabofeltet, og samlet() spørger det
+        if anden: h=h.intersection(box(x0+R,y0+R,x0+W-R,y0+W-R)); ud+=[('!'+SLAGS[ho],h)] if h.area>3 else []; continue   # samlet() tager det med, hvis naboen ikke har det
+        ud.append((SLAGS[ho],h)) if not kant else ud.append((SLAGS[ho],h:=h.intersection(box(x0+R,y0+R,x0+W-R,y0+W-R))))
         mi=12 if ar<400 else 40 if ar<1500 else 120
         for t in range(4):
             if t==ho or ma[t]*ST*ST<mi: continue
@@ -249,6 +254,20 @@ def private(ij):
             for q in range(1,nt+1):
                 if sz[q]*ST*ST>=mi and (gt:=kantet(lige(omrids(lt==q,ox,oy),ax,.55),ax,True).intersection(h)).area>.7*mi: ud.append((SLAGS[t],gt))
     return ud
+def samlet(pr):   # hvert felt afgør for sig selv, om en flade er belægning eller bar jord. En flade, der går hen over feltets kant, skal have samme svar på begge sider, ellers ender den i en snorlige linje
+    ja=[e for e in pr if e[0][0] not in '?!']; nej=[g for k,g in pr if k=='?']; T=STRtree([g for _,g in ja]); m=0
+    for k,g in [e for e in pr if e[0][0]=='!']:
+        r=g.difference(unary_union([ja[i][1] for i in T.query(g)])).buffer(-.3).buffer(.3)
+        for e in dele(r,15): ja.append((k[1:],e.intersection(g))); m+=e.area; print('manglede ved feltets kant',[round(c) for c in e.centroid.coords[0]],round(e.area),'m2',k[1:],flush=True)
+    T=STRtree([g for _,g in ja]); n=0
+    for g in nej:
+        L={}
+        for i in T.query(g.buffer(.3)):
+            l=g.buffer(.3).intersection(ja[i][1]).area/.3
+            if l>=12: L[ja[i][0]]=L.get(ja[i][0],0)+l
+        L.pop('jord',None)
+        if L: ja.append((max(L,key=L.get),g)); n+=1; print('samlet hen over feltets kant',[round(c) for c in g.centroid.coords[0]],round(g.area),'m2',max(L,key=L.get),flush=True)
+    return ja
 
 # ---------- hække ----------
 VN=24; TH=np.arange(VN)*math.pi/VN; vin=lambda a,b:abs((a-b+math.pi/2)%math.pi-math.pi/2)
@@ -463,7 +482,7 @@ def main():
         # højde og farve på hækken kommer fra den nærmeste måling, der er i forvejen
         gl=[(np.array(h[3:]).reshape(-1,2),h) for h in JO['haekke']]; gm=np.array([p for l,_ in gl for p in l]); gi=np.array([k for k,(l,_) in enumerate(gl) for _ in l]); HK=[]
         for h in fh: q=gl[gi[np.hypot(*(gm-(h.a+h.b)/2).T).argmin()]][1]; HK.append([q[0],round(h.w,2),q[2],*(round(float(c),2) for c in(*h.a,*h.b))])
-    with ProcessPoolExecutor(5,initializer=start,initargs=(unary_union([net[k] for k in('asfalt','vejgrus','fortov')]),unary_union([net[k] for k in('sti','stigrus')]))) as ex: gr=ex.map(groen_flise,[tuple(f) for f in JO['fliser']]); pr=[e for u in ex.map(private,FELTER) for e in u]; list(gr)
+    with ProcessPoolExecutor(5,initializer=start,initargs=(unary_union([net[k] for k in('asfalt','vejgrus','fortov')]),unary_union([net[k] for k in('sti','stigrus')]))) as ex: gr=ex.map(groen_flise,[tuple(f) for f in JO['fliser']]); pr=samlet([e for u in ex.map(private,FELTER) for e in u]); list(gr)
     oversigt()
     P('belægninger',len(pr)); afr=lambda g:[[round(c*20)/20 for p in r.coords[:-1] for c in p] for r in(g.exterior,*g.interiors)]
     # træer og buske: stammen skal stå i noget grønt og ikke midt i en hæk eller på belægningen

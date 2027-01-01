@@ -287,7 +287,7 @@ def rettet(ting,striber,ret):   # rettelser lavet i hånden (data/veje/<område>
     if striber is not None and (ret.get('linjer') or ret.get('maerker') or not fr.is_empty):   # striber, der ikke findes, fjernes i en omkreds; striber, der mangler, skrives ind i samme form som i <område>_striber.json
         striber={**striber,'linjer':[e for l in striber.get('linjer',[]) for e in (klip_linje(l,fr) if not fr.is_empty else [l])]+ret.get('linjer',[]),'maerker':[q for q in striber.get('maerker',[]) if fr.is_empty or not unary_union(stribe_maerke(q)).intersects(fr)]+ret.get('maerker',[])}
     return ting,striber,fj
-def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=None,ret=None,skraa=None,kant=None):   # lagene delt i felter på 125 meter, klar til siden. m: den målte jord. Resten er til at finde haverne: huse, boligområder og parker, og det, der ikke er have (marker, skov, strand)
+def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=None,ret=None,skraa=None,kant=None,pbaase=None,broer=None):   # lagene delt i felter på 125 meter, klar til siden. m: den målte jord. Resten er til at finde haverne: huse, boligområder og parker, og det, der ikke er have (marker, skov, strand)
     skraa=skraa or {}; ting,striber,fj=rettet(fra_siden(ting,skraa),striber,ret); x0,y0,br=m['felt']; f=lambda r:np.array(r).reshape(-1,2); g=lag(veje); P=lambda r:make_valid(Polygon(f(r[0]),[f(q) for q in r[1:]])); g.update({k:unary_union([P(r) for r in m['vejnet'][k]]) for k in m.get('vejnet',{})}); 
     if m.get('vejnet'):   # de målte kanter rettes ud, før hjørnerne rundes. Kørebanen bestemmer: det, den giver fra sig, går til fortovet ved siden af
         A0,F0=g['asfalt'],g['fortov']; A1=lige(A0); g.update({k:lige(g[k]).difference(A1) for k in m['vejnet'] if k not in('asfalt','fortov')}); g['asfalt']=A1; g['fortov']=unary_union([lige(F0),A0.difference(A1).intersection(F0.buffer(.25))]).difference(A1)
@@ -300,6 +300,22 @@ def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=
         if fod: FT=STRtree(fod); pl=[e for e in pl if sum(e.intersection(fod[i]).area for i in FT.query(e))<.5*e.area]
         pl,nej=ikke_maling(pl,g,unary_union([P(r) for k,*r in m.get('belaegning',[]) if k=='moerk']),list(huse),fod,veje,unary_union([Point(r['punkt']).buffer(r.get('radius',5)) for r in (ret or {}).get('behold',[])]) if (ret or {}).get('behold') else None,skraa.get('pletter')); P0('pletter, der ikke er maling:',nej)
         g['striber']=unary_union([g['striber'].difference(q),*pl,*(e for l,_ in R for e in l)]); P0('striber efter reglerne',sum(len(l) for l,_ in R),'flader i',len(R),'ting; målte pletter tilbage',len(pl),'af',len(m['maerker']))
+    pb=Polygon()
+    if pbaase and pbaase.get('linjer'):   # p-båsene fra pbaase.py tegnes lige og ens. Det, der er målt af de samme streger, tages væk
+        pl=[LineString([l[:2],l[2:]]) for l in pbaase['linjer']]; pb=unary_union([l.buffer(.05,cap_style='flat') for l in pl]).difference(unary_union([g['fortov'],*(huse if len(huse) else [])])); om=unary_union([l.buffer(.6) for l in pl]); om=om.union(om.buffer(1.3).buffer(-1.3))
+        g['striber']=unary_union([pb,*[e for e in poly(g['striber']) if e.intersection(om).area<.5*e.area]]); bl=[(k,P(q)) for k,*q in m.get('belaegning',[])]   # er en del af p-pladsen blevet til græs, lægges der belægning under båsene og i gangen mellem dem
+        fy=unary_union([l.buffer(6.5) for l in pl]).buffer(-5.5).difference(unary_union([*(e for _,e in bl),g['asfalt'],g['sti'],g['fortov'],*(huse if len(huse) else [])])).buffer(-2).buffer(2.4); n=0
+        for e in poly(fy):
+            if e.area>40 and bl: k=min(bl,key=lambda q:q[1].distance(e)-1e-4*q[1].intersection(e.buffer(1)).area)[0]; m['belaegning']=[*m['belaegning'],*([k,np.round(np.array(q.exterior.coords)[:-1],2).ravel().tolist()] for q in poly(e.simplify(.2)))]; n+=e.area
+        P0('p-båse',len(pl),'streger; ny belægning under dem',round(n),'m²')
+    for r in (broer or {}).get('broer',[]):   # under en vejbro skal den øverste vejs striber ikke ligge på den nederste vej
+        if r['under']!='vej': continue
+        a,c=np.array(r['p']).reshape(2,2); u=(c-a)/np.hypot(*(c-a)); daek=LineString([a,c]).buffer(r['b'],cap_style='flat'); ud=[]
+        for e in poly(g['striber']):
+            if e.intersects(daek):
+                k=np.array(e.minimum_rotated_rectangle.exterior.coords); k=max(k[1]-k[0],k[2]-k[1],key=lambda q:np.hypot(*q)); e=e.difference(daek) if abs(k@u)/max(np.hypot(*k),1e-6)>.9 else e
+            ud.append(e)
+        g['striber']=unary_union(ud)
     mk=unary_union([P(r) for k,*r in m.get('belaegning',[]) if k=='moerk'])   # store p-pladser med mørk asfalt: båsene er også striber, og stumper af sti og fortov inde på pladsen tegnes ikke
     if not mk.is_empty:   # stumperne er skåret ud af pladsen som smalle kiler. De fyldes med asfalt, og stien slutter ved pladsens kant
         luk=mk.buffer(2.5,join_style='mitre').buffer(-2.5,join_style='mitre'); fyld=unary_union([g[k].intersection(luk) for k in('sti','stigrus','fortov')]).buffer(.35,join_style='mitre')
@@ -309,7 +325,7 @@ def flader(veje,m,huse=(),haver=(),andet=(),baner=(),P0=print,ting=None,striber=
     K,rabat=kantsten(g['asfalt'],g['fortov'],ting.get('fortov',()),unary_union([make_valid(Polygon(f(r[0]))) for k,*r in m.get('belaegning',[])]) if m.get('belaegning') else None,poly(hel),(kant or {}).get('kant',())) if m.get('vejnet') else ([],[])
     ra=bag_kanten(rabat,.6).intersection(g['fortov']); fa=bag_kanten([k for k in K if k[0]==2]).intersection(g['fortov']).difference(ra); g['fortova']=fa; g['fortov']=g['fortov'].difference(unary_union([ra,fa]))   # rabatten er græs og tegnes ikke som fortov; fortov af asfalt får sit eget lag
     g['sten']=unary_union([*(LineString(p).buffer(KANTB,single_sided=True,cap_style='flat',join_style='mitre') for k,p,_,_ in K if k<3),hel.difference(hel.buffer(-KANTB))]) if K else Polygon()
-    g['striber']=g['striber'].intersection(unary_union([g['asfalt'],g['sti'],mk]).buffer(-.05)); P0('kantsten',len(K),'stykker',round(sum(LineString(p).length for _,p,_,_ in K)/1000,1),'km, heraf med fliser',round(sum(LineString(p).length for k,p,_,_ in K if k==1)/1000,1),'asfalt',round(sum(LineString(p).length for k,p,_,_ in K if k==2)/1000,1),'sænket ved indkørsler',round(sum(2.5*(h<5).sum() for *_,h in K)/1000,1),'rabat',round(sum(LineString(p).length for _,p,_,_ in rabat)/1000,1),'heller',len(poly(hel)))
+    g['striber']=g['striber'].intersection(unary_union([unary_union([g['asfalt'],g['sti'],mk]).buffer(-.05),pb])); P0('kantsten',len(K),'stykker',round(sum(LineString(p).length for _,p,_,_ in K)/1000,1),'km, heraf med fliser',round(sum(LineString(p).length for k,p,_,_ in K if k==1)/1000,1),'asfalt',round(sum(LineString(p).length for k,p,_,_ in K if k==2)/1000,1),'sænket ved indkørsler',round(sum(2.5*(h<5).sum() for *_,h in K)/1000,1),'rabat',round(sum(LineString(p).length for _,p,_,_ in rabat)/1000,1),'heller',len(poly(hel)))
     vej=unary_union([g['fortov'],g['fortova'],g['asfalt'].buffer(KANT),hel,g['vejgrus'],g['stigrus'],g['sti']]); bel=collections.defaultdict(list); alle=[]; T=STRtree(poly(vej)); vp=poly(vej)
     for k,*r in m.get('belaegning',[]):   # en belægning, der ligger oven på en anden, står senere i listen
         e=make_valid(Polygon(f(r[0]),[f(q) for q in r[1:]])).buffer(.12,join_style='mitre'); n=T.query(e); e=e.difference(unary_union([vp[i] for i in n])) if len(n) else e
