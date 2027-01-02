@@ -2,6 +2,7 @@ name: Side
 on:
   push: {branches: [main]}
   pull_request:
+  workflow_dispatch: # bruges af indretning.yml
 permissions: {contents: read}
 jobs:
   tjek:
@@ -12,10 +13,12 @@ jobs:
         with: {node-version: 24}
       - name: Koden kan læses
         run: |
-          for f in side/*.js proever/*.mjs; do node --check "$f"; done
+          for f in side/*.js proever/*.mjs data/*.mjs; do node --check "$f"; done
           node -e "for (const f of require('fs').readdirSync('side')) if (f.endsWith('.json')) JSON.parse(require('fs').readFileSync('side/' + f))"
+      - name: Regning og delte indretninger
+        run: node proever/husmaal.mjs && node proever/indretning.mjs
   laeg-op:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: tjek
     runs-on: ubuntu-24.04
     permissions: {pages: write, id-token: write}
