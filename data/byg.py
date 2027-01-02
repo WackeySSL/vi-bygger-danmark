@@ -273,13 +273,14 @@ for fn in CF.get('maalte_huse',[]):   # kviste (kviste.py) og åbne carporte (ca
     if os.path.exists(f'{HER}/tagfelter/{fn}.json'): TFELT.update(json.load(open(f'{HER}/tagfelter/{fn}.json')))
     if os.path.exists(f'{HER}/valme/{fn}.json'): VALM.update(json.load(open(f'{HER}/valme/{fn}.json')))
     if os.path.exists(f'{HER}/carporte/{fn}.json'): detaljer.carporte(DETALJER,MAALT,json.load(open(f'{HER}/carporte/{fn}.json')))
+GLASHUS={(a,b) for fn in CF.get('maalte_huse',[]) if os.path.exists(f'{HER}/smaating/{fn}_drivhuse.json') for a,b in json.load(open(f'{HER}/smaating/{fn}_drivhuse.json'))}   # drivhuse tegnes i glas af side/smaating.js
 def maalte(m,stil,nr=None):
     laest=DETALJER.get(nr)
     usete=bool(laest) and not any(q.get('aabninger') or q.get('stolper') for q in laest['dele'].values()) and sum(Polygon(list(zip(q['p'][::2],q['p'][1::2]))).area for q in m['dele'])/100>=100   # et stort hus, hvor ingen vægge kunne læses (skygge, udhæng, træer): væggene får skønnede vinduer
     TG=detaljer.tegltage(m['dele'],laest['dele']) if laest else {}
     for j,d in enumerate(m['dele']):
         lx=laest and laest['dele'].get(str(j))
-        if lx and lx.get('udgaar'): continue
+        if lx and lx.get('udgaar') or (nr,j) in GLASHUS: continue
         if lx: d={**d,'mur':lx.get('farve') or detaljer.MUR.get(lx.get('mur'),d.get('mur',m['mur']))}
         if j in TG: d={**d,'f':TG[j]}
         if str(j) in MURE.get(nr,{}): d={**d,'mur':MURE[nr][str(j)]}
@@ -419,7 +420,17 @@ if stier:
 for g in LAG.values(): TR=TR[~contains_xy(g,TR[:,0],TR[:,1])]   # ingen stammer på kørebane og fortov
 PT=[Point(*p) for p in TR[:,:2]]; ud_=np.zeros(len(TR),bool)
 for T in(KT,BT,STRtree([p for p,_ in VP])): a_,_=T.query(PT,predicate='within'); ud_[a_]=True
-TR=TR[~ud_]; TR=TR[np.lexsort((TR[:,1]//250,TR[:,0]//250))]
+TR=TR[~ud_]
+sp=f'{HER}/../side/{BY}-smaating.json'   # små ting, der er set på fotoet (smaating.py): en busk oven i en trampolin er trampolinen. Et træ får stammen flyttet ud til tingens kant
+if os.path.exists(sp):
+    q=json.load(open(sp,encoding='utf8')); tg=[]
+    for s_,x,y,g,l,b,*_ in q['ting']:
+        if q['slags'][s_] in('flagstang','badebro','parasol'): continue
+        c,s2=math.cos(math.radians(g)),math.sin(math.radians(g)); tg.append(Polygon([(x+u*l/2*c-v*b/2*s2,y+u*l/2*s2+v*b/2*c) for u,v in((1,1),(-1,1),(-1,-1),(1,-1))]).buffer(.15))
+    a_,b_=STRtree(tg).query(points(TR[:,0],TR[:,1]),predicate='within'); lav=TR[a_,2]<3.4
+    for n,j in zip(a_[~lav],b_[~lav]): p=nearest_points(tg[j].exterior,Point(TR[n,:2]))[0]; TR[n,:2]=(p.x,p.y)
+    TR=np.delete(TR,a_[lav],0); P0('små ting: buske fjernet',int(lav.sum()),'stammer flyttet',int((~lav).sum()))
+TR=TR[np.lexsort((TR[:,1]//250,TR[:,0]//250))]
 ud['TRAE']=dict(n=len(TR),d=enc(np.concatenate([np.round((TR[:,0]-X0)*Q).astype('<u2').view('u1'),np.round((TR[:,1]-Y0)*Q).astype('<u2').view('u1'),np.clip(np.round(TR[:,2]*6),0,255).astype('u1'),np.clip(np.round(TR[:,3]*10),0,255).astype('u1'),TR[:,5].astype('u1'),TR[:,4].astype('u1')])))
 LF={}
 for fn in CF.get('maalt_jord',[]):   # farven på fotoet for hver af områdets plantefarver (loev.py)
