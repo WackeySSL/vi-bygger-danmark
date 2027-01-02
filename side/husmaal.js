@@ -71,3 +71,41 @@ export function utm(la, lo) {
   const a = 6378137, f = 1 / 298.257222101, k = .9996, e2 = f * (2 - f), ep = e2 / (1 - e2), p = la * Math.PI / 180, s = Math.sin(p), c = Math.cos(p), t = Math.tan(p), N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep * c * c, A = (lo - 9) * Math.PI / 180 * c, M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p) + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - 35 * e2 ** 3 / 3072 * Math.sin(6 * p));
   return [5e5 + k * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep) * A ** 5 / 120), k * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep) * A ** 6 / 720))];
 }
+
+// Punktet længst inde i en mangekant, hvor der er mest plads til en tekst
+export function midtI(p, huller = []) {
+  const X = p.map(q => q[0]), Y = p.map(q => q[1]); let x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), b = null, d = -1;
+  for (let om = 0; om < 4; om++) { const N = 14, dx = (x1 - x0) / N, dy = (y1 - y0) / N; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const q = [x0 + i * dx, y0 + j * dy]; if (!inde(p, ...q) || huller.some(h => inde(h, ...q))) continue; const e = Math.min(...[p, ...huller].map(k => tilKant(k, q))); if (e > d + 1e-6) { d = e; b = q; } } if (!b) return p[0]; x0 = b[0] - dx; x1 = b[0] + dx; y0 = b[1] - dy; y1 = b[1] + dy; }
+  return b;
+}
+
+// Rummene i en plantegning. linjer er vægge [[a, b], ...], der må krydse hinanden og slutte lidt ved siden af hinanden. En væg, der ender midt på gulvet, deler ikke rummet.
+// Giver [{p, areal, c}], hvor p er hjørnerne, og c er et godt sted til teksten.
+export function rum(linjer, dele, luft = .36) {
+  const P = [], knude = q => { let b = -1, d = luft; P.forEach((c, i) => { const e = afst(c, q); if (e < d) { d = e; b = i; } }); return b < 0 ? P.push(q) - 1 : b; }, ender = linjer.map((w, i) => w.map(q => { let c = q, d = luft; for (const v of linjer.slice(0, i)) { const l = påLinje(q, ...v), e = afst(l, q); if (e < d) { d = e; c = l; } } return knude(c); })); // en væg, der slutter lidt før en anden, føres helt hen til den
+  const krydser = ([a, b], [c, d]) => { const n = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]); if (Math.abs(n) < 1e-6) return null; const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / n, u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / n; return t > 0 && t < 1 && u > 0 && u < 1 ? [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] : null; };
+  linjer.forEach((v, i) => { for (let j = 0; j < i; j++) { const q = krydser(v, linjer[j]); if (q) knude(q); } });
+  const nabo = P.map(() => new Set()); for (const [A, Z] of ender) { const L = afst(P[A], P[Z]); if (A === Z) continue; const s = []; P.forEach((q, i) => { if (i === A || i === Z || afst(q, påLinje(q, P[A], P[Z])) < luft) s.push([i === A ? 0 : i === Z ? L : Math.max(1e-6, Math.min(L - 1e-6, ((q[0] - P[A][0]) * (P[Z][0] - P[A][0]) + (q[1] - P[A][1]) * (P[Z][1] - P[A][1])) / L)), i]); }); s.sort((v, w) => v[0] - w[0]); for (let k = 1; k < s.length; k++) { nabo[s[k - 1][1]].add(s[k][1]); nabo[s[k][1]].add(s[k - 1][1]); } }
+  for (let igen = true; igen;) { igen = false; nabo.forEach((n, i) => { if (n.size === 1) { const j = [...n][0]; n.clear(); nabo[j].delete(i); igen = true; } }); }
+  const rund = nabo.map((n, i) => [...n].sort((a, b) => Math.atan2(P[a][1] - P[i][1], P[a][0] - P[i][0]) - Math.atan2(P[b][1] - P[i][1], P[b][0] - P[i][0]))), brugt = new Set(), ud = [], huller = [];
+  rund.forEach((n, i) => { for (const j of n) { if (brugt.has(i + '>' + j)) continue; const r = []; let a = i, b = j; while (!brugt.has(a + '>' + b)) { brugt.add(a + '>' + b); r.push(a); const l = rund[b], k = (l.indexOf(a) + l.length - 1) % l.length; [a, b] = [b, l[k]]; } const p = r.map(k => P[k]), F = fortegn(p); if (F > .05) ud.push({p, areal: F, k: new Set(r)}); else if (F < -.05) huller.push({p, areal: -F, k: new Set(r)}); } });
+  for (const h of huller) { const f = ud.filter(r => r.areal > h.areal && ![...h.k].some(k => r.k.has(k)) && inde(r.p, ...h.p[0])).sort((a, b) => a.areal - b.areal)[0]; if (f) { f.areal -= h.areal; (f.hul ??= []).push(h.p); } } // et lukket rum midt inde i et andet
+  return ud.map(r => ({p: r.p, areal: r.areal, c: midtI(r.p, r.hul)})).filter(r => dele.some(p => inde(p, ...r.c)));
+}
+
+// En væg rejst op i fuld højde, med huller til døre og vinduer. åbninger: [{fra, til, bund, top}] langs væggen. Giver kasserne {fra, til, bund, top}, den skal bygges af.
+export function vægKasser(L, højde, åbninger) {
+  const s = [...new Set([0, L, ...åbninger.flatMap(o => [o.fra, o.til]).map(v => Math.max(0, Math.min(L, v)))])].sort((a, b) => a - b), ud = [];
+  for (let i = 1; i < s.length; i++) { const fra = s[i - 1], til = s[i], m = (fra + til) / 2; if (til - fra < .005) continue; let z = 0; for (const o of åbninger.filter(o => o.fra < m && o.til > m).sort((a, b) => a.bund - b.bund)) { if (o.bund > z + .005) ud.push({fra, til, bund: z, top: Math.min(o.bund, højde)}); z = Math.max(z, o.top); } if (z < højde - .005) ud.push({fra, til, bund: z, top: højde}); }
+  return ud;
+}
+
+// Hvor solen står på himlen. ms er tiden i UTC. højde er grader over horisonten, retning er grader fra nord med uret, H og de er solens timevinkel og deklination i radianer. Rammer inden for cirka 0,02 grader.
+export function solen(ms, la, lo) {
+  const R = Math.PI / 180, d = ms / 864e5 - 10957.5, g = (357.529 + .98560028 * d) * R, l = (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, e = (23.439 - 3.6e-7 * d) * R, de = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), H0 = ((18.697374558 + 24.06570982441908 * d) % 24 * 15 + lo) * R - ra, H = Math.atan2(Math.sin(H0), Math.cos(H0)), p = la * R;
+  return {H, de, højde: Math.asin(Math.sin(p) * Math.sin(de) + Math.cos(p) * Math.cos(de) * Math.cos(H)) / R, retning: (Math.atan2(-Math.cos(de) * Math.sin(H), Math.cos(p) * Math.sin(de) - Math.sin(p) * Math.cos(de) * Math.cos(H)) / R + 360) % 360};
+}
+// Dansk tid til UTC, også hen over sommertid. dato er '2027-06-21', min er minutter efter midnat
+export function danskTid(dato, min) { const t = Date.parse(dato + 'T00:00:00Z') + min * 6e4, f = ms => Date.parse(new Date(ms).toLocaleString('sv-SE', {timeZone: 'Europe/Copenhagen'}).replace(' ', 'T') + 'Z') - Math.floor(ms / 1e3) * 1e3, u = t - f(t - 36e5); return u; }
+// Hvornår solen står op og går ned den dag, i minutter efter midnat dansk tid
+export function solOpNed(dato, la, lo) { let op = null, ned = null, før = solen(danskTid(dato, 0), la, lo).højde; for (let m = 1; m <= 1440; m++) { const h = solen(danskTid(dato, 0) + m * 6e4, la, lo).højde; if (før < -.833 && h >= -.833) op = m; if (før >= -.833 && h < -.833) ned = m; før = h; } return {op, ned}; }
