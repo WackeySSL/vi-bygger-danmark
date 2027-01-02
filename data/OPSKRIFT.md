@@ -201,6 +201,15 @@ Se derfor hvert hus efter på billedet, tilføj det manglende, og slet det forke
 
 Modellen ligger i `data/laes_model.json`. `data/laes_laer.py` laver den om i tre trin. Kommandoerne står øverst i filen. Gem altid nogle huse, den ikke lærer af, og mål på dem. Brug nye huse til den sidste måling. Behold kun en ændring, hvis tallet bliver bedre.
 
+### Ret vægge, der er læst skævt
+Et skråfoto ligger typisk 15 cm forkert og nogle gange over en halv meter. Er huset læst på det ene foto, sidder alle vinduer på væggen lige så skævt. Det retter scriptet bagefter:
+
+1. `python data/ret_vaegge.py <by> <område> find --noegle <fil>` lægger alle fotos af en væg oven i hinanden og finder midten. Det kræver mindst tre fotos. Regn med cirka et sekund pr. hus.
+2. `python data/ret_vaegge.py <by> <område> skriv` flytter vinduer og døre på de vægge, der er mindst 25 cm skæve. Hele væggen flyttes samlet, og døre bliver på jorden. Ligger hele huset forskudt på fotoene, trækkes det fra, så vinduerne passer til husets hjørner. Kan scriptet ikke se begge hjørner, flytter det ikke væggen til siden.
+3. Kør `data/tjek.py`.
+
+Scriptet flytter kun en væg, når det er sikkert. Vægge med altaner eller svalegange flytter det ikke. I Stensballe så det på 9.626 vægge og flyttede 430. Se et tilfældigt udsnit efter på fotos, før du stoler på det i et nyt område.
+
 ## 4g. Svalegange
 
 På en bygning med svalegang går statens omrids tit helt ud til gangens forkant. Så ender taget 1,5-2 meter for langt ude, og muren med dørene mangler. Du ser det på, at tagkanten på fotoet lige ovenfra ligger inden for omridset.
