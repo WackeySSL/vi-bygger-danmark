@@ -12,6 +12,7 @@ Koden er under MIT-licensen (se `LICENSE`). Kortdata har deres egne vilkår, og 
 | Målte tage: form, højde, farver og solceller | Skråfoto 2025, DMI, Kort og Grunddata | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selve billederne ligger ikke i projektet |
 | Målt jord: græs, veje, fliser, grus, baner, træer, buske og hække | Skråfoto 2025, DMI, Kort og Grunddata | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Billederne i `side/jord/` er farveflader, der er regnet ud fra luftfotoet. Banernes omrids er fra OpenStreetMap (ODbL). |
 | Målte veje: heller, bump, fortovets slags og striber | GeoDanmark (heller og foden af bump) og Skråfoto 2025, DMI, Kort og Grunddata (fortov og striber). Vejenes midterlinjer er fra OpenStreetMap | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) og [ODbL](https://opendatacommons.org/licenses/odbl/). Stribernes mål følger [bekendtgørelse nr. 426 af 13/04/2023](https://www.retsinformation.dk/eli/lta/2023/426) |
+| Små ting: havemøbler, trampoliner, drivhuse, legeredskaber, mål og flagstænger | Læst på Skråfoto 2025, DMI, Kort og Grunddata. Nogle bænke, borde, skraldespande og broer er fra OpenStreetMap, og drivhusenes omrids er tit fra GeoDanmark | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) og [ODbL](https://opendatacommons.org/licenses/odbl/). Det gælder `side/horsens-smaating.json`. |
 | Skel | Matriklen, via [Dataforsyningen](https://dataforsyningen.dk) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Nøglen
@@ -109,6 +110,7 @@ Kantsten, fortovets slags og striber ligger i fire filer ved siden af, som laves
 - `data/veje/<område>_pbaase.json`: p-båsenes streger. Laves af `data/pbaase.py`
 - `data/veje/<område>_broer.json`: broernes åbning, bredde og stil. Laves af `data/broer.py`
 - `data/veje/<område>_udstyr.json`: gadelygter og vejskilte. Laves af `data/vejudstyr.py`
+- `data/smaating/<område>/<felt>.json`: små ting, læst på fotoet. Samles af `data/smaating.py` til `side/<by>-smaating.json`
 - `data/veje/<område>_ret.json`: rettelser lavet i hånden. De lægges oven på de to andre filer og overlever, at scriptene køres igen
 
 **Det er ikke sikkert:** fortovets slags er et skøn ud fra farven. Striber, der ikke kan genkendes (pile, symboler og spærreflader), tegnes, som de er målt på fotoet.

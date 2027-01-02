@@ -8,6 +8,7 @@ Området er delt i **felter på 250 gange 250 meter**. Ét felt er én opgave. H
 |---|---|---|
 | `data/felter/<område>/<felt>.json` | hække, buske, træer, striber og det rigtige forløb af vejens kant | scripts |
 | `data/detaljer/<område>/<felt>.json` | vinduer, døre, porte, mur og tag på hvert hus | dig eller din AI |
+| `data/smaating/<område>/<felt>.json` | havemøbler, legeredskaber, bænke og andre små ting | dig eller din AI |
 | `data/facader/<område>.json` | facader, der står inde under et stort tag: dybde, søjler og felter | `facader.py`, set efter af dig eller din AI |
 
 Et felt hedder fx `7_2`: nummer 7 mod øst og nummer 2 mod nord fra områdets sydvestlige hjørne, talt fra 0.
@@ -222,6 +223,45 @@ På en bygning med svalegang går statens omrids tit helt ud til gangens forkant
 
 En gård mellem høje fløje ligger i skygge på luftfotoet, og belægningen bliver tit til græs. Den rettes med `belaegning` i `data/veje/<område>_ret.json`, se VEJE.md.
 
+## 4h. Små ting: havemøbler, legepladser og bænke
+Borde med stole, trampoliner, drivhuse, gynger, mål, flagstænger, bænke og broer. Pladsen læses på fotoet lige ovenfra, og siden tegner hver ting som en enkel figur i den rigtige størrelse.
+
+1. Lav arkene. Scriptet springer de steder over, hvor der hverken er huse, stier eller baner:
+```bash
+python data/smaating.py horsens stensballe ark --noegle ~/noegle.txt        # eller kun nogle felter: ark 7_2 7_3
+```
+2. Lad din AI læse dem. Giv den denne besked:
+
+> Læs afsnittet "Små ting: sådan læses et ark" i data/OPSKRIFT.md. Læs derefter arkene data/raa/horsens/smaating/ark/stensballe_7_2_*.jpg, fire ad gangen, og skriv tingene i data/smaating/stensballe/7_2.json. Gå hver have og hver terrasse igennem. Se hvert ark én gang.
+
+3. Sæt tingene på kortet. Det skal bygges først, for scriptet tjekker mod det, siden tegner:
+```bash
+python data/byg.py horsens
+python data/smaating.py horsens stensballe placer --noegle ~/noegle.txt     # skriver side/horsens-smaating.json
+python data/byg.py horsens                                                  # fjerner buske, der viste sig at være en trampolin, og gør drivhuse til glas
+```
+4. Se en tilfældig stikprøve efter. Arkene viser hver ting ovenfra, med omridset på, og fra to sider. Tæl, hvor mange der er rigtige:
+```bash
+python data/smaating.py horsens stensballe stikproeve 60 --noegle ~/noegle.txt
+```
+
+`placer` gør det her:
+- lægger OpenStreetMaps bænke, borde, skraldespande, legeredskaber og broer til, når de ikke er læst på fotoet. De vendes mod den nærmeste sti
+- drejer ting, der næsten står lige med husets væg, så de gør det helt, og vender bænke mod stien, sofaer væk fra væggen og mål mod banen
+- flytter ting op til 1,6 meter, når de rører et hus, en hæk, en vej, et fortov eller en sti. Kan de ikke stå der, kommer de ikke med. Det sker mest under halvtage
+- fjerner det, der er læst to gange, og det, der har en umulig størrelse
+- måler farven på borde, parasoller, sofaer og trampolinens kant på fotoet
+- finder de drivhuse, statens kort har som bygninger, og skriver dem i `data/smaating/<område>_drivhuse.json`, så de bliver tegnet i glas
+
+**Målt i Stensballe:** 112 felter og 1246 ark gav 3577 ting på siden: 888 havemøbelsæt, 549 højbede, 450 trampoliner, 353 liggestole, 231 drivhuse, 172 loungesofaer, 147 mål, 127 borde med faste bænke, 120 bænke, 91 parasoller, 81 flagstænger, 161 legeredskaber og 63 pavilloner. Resten er blandt andet tørrestativer, bålsteder, bassiner og badebroer.
+
+- I en tilfældig stikprøve på 72 var 65 rigtige. Ved de sidste 7 stod der også noget, men det var en anden slags ting (4) eller til at tvivle på (3). Parasoller og bænke var de svageste. Derfor blev alle 268 af dem set igennem bagefter, og cirka 60 blev rettet. Gør det samme i et nyt område.
+- Stikprøven siger ikke, hvor meget der mangler. Ting under træer og halvtage kan ikke ses på fotoet. Fem bænke fra OpenStreetMap kunne heller ikke findes på fotoet, men er med.
+- Et script, der selv ledte efter ting ud fra højden, var ikke nok: i fire felter fandt det 1294 steder, og kun 6 % af dem var en ting.
+- OpenStreetMap kender kun cirka 60 af tingene, og statens kort har kun en del af drivhusene.
+- Siden tegner kun de nærmeste ting. Et billede tog 11,2 millisekunder mod 10,9 uden tingene i en computers størrelse, og 8,4 mod 8,5 i en telefons størrelse. Forskellen er mindre end usikkerheden. Begge er målt på en computer.
+- At læse fire til otte felter (cirka 70 ark) bruger omkring 220.000 tokens.
+
 ## 5. Prøv og ret
 ```bash
 python data/tjek.py stensballe 7_2 ret
@@ -310,3 +350,54 @@ Alle dele skal med, også dem uden åbninger.
 
 ## Det må du ikke
 Skriv kun om bygningerne. Skriv aldrig om personer, nummerplader, kameraer, alarmer eller andet, der fortæller noget om dem, der bor der. Se aldrig efter i Google Maps, Street View eller Krak.
+
+---
+
+# Små ting: sådan læses et ark
+
+Et ark viser 62,5 gange 62,5 meter lige ovenfra. Øverst er nord. Inden for den gule ramme er de gule tal meter fra rammens **venstre** kant (x) og **nederste** kant (y). Der er et lille kryds for hver 10 meter og en prik for hver 5.
+
+Skriv de ting, du **tydeligt** kan se og kende. Er du i tvivl om, hvad det er, så lad det være. Det er bedre at mangle et bord end at opfinde et. Skriv kun ting, der har deres midte inden for den gule ramme.
+
+Hver ting er `[slags, x1, y1, x2, y2, bredde]`, alt i meter med én decimal. De to punkter er enderne af tingens lange midterlinje, og bredden er målt på tværs. Er tingen rund, er de to punkter hver sin side af den, og bredden er den samme som afstanden. Læs enderne nøjagtigt af mod krydsene. Det er dem, der bestemmer plads, størrelse og drejning.
+
+| Slags | Hvad | Sådan kendes den ovenfra |
+|---|---|---|
+| `havebord` | Bord med stole | En lys eller mørk plade på 1-3 m med små firkanter langs siderne. Mål kun pladen. Skriv antallet af stole til sidst |
+| `sofa` | Lounge- eller hjørnesofa | En bred, blød form, tit L-formet, på en terrasse |
+| `liggestol` | Solseng eller liggestol | Smal, cirka 0,7 gange 1,9 m. Skriv hver for sig |
+| `parasol` | Parasol | Rund eller ottekantet dug på 2-4 m med folder mod midten |
+| `pavillon` | Havepavillon, havetelt eller stofsejl | Firkantet eller ottekantet tag på 3-4 m på stolper, også med glas. Den er tit tegnet som en parasol: pavillonen har hjørnestolper og tit gulv og rækværk |
+| `trampolin` | Trampolin | Mørk, rund eller oval flade på 2,5-5 m med en tydelig kant |
+| `gynge` | Gyngestativ | En tynd bom med skrå ben og tit en skygge. Enderne er bommens ender |
+| `rutsjebane` | Rutsjebane | Et smalt, glat bånd. Første punkt er toppen |
+| `klatrestativ` | Klatrestativ eller legetårn | Platforme, stolper og net i en klynge |
+| `legehus` | Legehus | Meget lille hus under 6 m² |
+| `sandkasse` | Sandkasse | Lys, glat firkant eller cirkel med kant |
+| `vippe`, `karrusel` | Legeredskaber | Kun på legepladser |
+| `drivhus` | Drivhus | Glas med sprosser i et net, 2-5 m |
+| `pool` | Svømmebassin, også små runde | Blåt eller grønt vand med kant |
+| `spabad` | Spabad | Firkantet eller rundt, cirka 2 m, med eller uden låg |
+| `hoejbed` | Højbede og køkkenhavens kasser | Rette kasser med jord eller planter. Skriv højst 8 pr. have |
+| `braende` | Brændestabel | Lang, smal og med småt mønster i enden, langs en væg eller et hegn |
+| `baalsted` | Bålsted | Rund ring på 1-2 m med mørk midte |
+| `toerrestativ` | Tørrestativ | Tynde snore i en firkant eller en paraply |
+| `maal` | Fodboldmål | Hvid ramme med net. Enderne er de to stolper, bredden er dybden |
+| `basket` | Basketkurv | Stander med plade |
+| `baenk` | Bænk | Smal, cirka 0,5 gange 1,8 m, ved en sti, en plads eller i en have |
+| `bordbaenk` | Bord og bænke i ét | Tre parallelle streger, cirka 1,8 gange 1,6 m |
+| `cykelstativ` | Cykelstativ | En række bøjler eller en tæt række cykler |
+| `flagstang` | Flagstang | En lang, tynd, hvid streg og en lang, tynd skygge, der mødes ved foden. Skriv foden som begge punkter og bredden 0,1 |
+| `badebro` | Lille bro ud i vandet | Smalt dæk fra bredden ud i vandet |
+
+**Skriv ikke**: biler, trailere, campingvogne, både, grill, krukker, affaldsspande, skure, carporte, faste overdækninger, trapper, hække, buske, lygter og brønddæksler. Skriv aldrig om personer, kameraer, alarmer eller andet, der fortæller noget om dem, der bor der. Tagets ovenlys, skorstene og solceller er ikke små ting.
+
+Se hver terrasse efter for sig: det er dér, borde, sofaer og liggestole bliver overset. Typiske fejl: paller og byggematerialer er ikke borde. En sort, rund plet uden kant er skyggen af en busk. En rund busk er ikke en trampolin. En terrasse af brædder er ikke en `pavillon`, og et felt med fliser er ikke et `hoejbed`. Et rundt bord er under 1,8 m, har stole helt op til kanten og en kort skygge. En parasol er større, og skyggen ligger et stykke væk. Er der en plade mellem to bænke, er det én `bordbaenk` og ikke en `baenk`. En lys firkant kan være en flise eller et dæksel: et bord kaster en skygge mod nord-nordøst.
+
+Skriv én fil pr. felt med alle feltets ark, også dem uden noget:
+```json
+{
+ "00": [],
+ "13": [["havebord",41.2,8.3,43.1,9.0,0.9,6],["trampolin",12.0,50.5,15.6,50.5,3.6]]
+}
+```
