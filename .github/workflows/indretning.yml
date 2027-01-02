@@ -1,0 +1,35 @@
+# En delt indretning kommer ind som en sag. Mærket "godkendt" lægger den på kortet, og "fjern" tager den af igen. Kun dem, der styrer projektet, kan sætte mærker på.
+name: Indretning
+on:
+  issues: {types: [labeled]}
+permissions: {contents: write, issues: write, actions: write}
+concurrency: {group: indretning}
+jobs:
+  kort:
+    if: github.event.label.name == 'godkendt' || github.event.label.name == 'fjern'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NR: ${{ github.event.issue.number }}
+      TEKST: ${{ github.event.issue.body }}
+      MAERKE: ${{ github.event.label.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - name: Ret listen
+        run: |
+          if [ "$MAERKE" = godkendt ]; then G=tilfoej; else G=fjern; fi
+          if ! printf '%s' "$TEKST" | node data/indretninger.mjs "$G" "$NR" > svar.txt; then gh issue comment "$NR" --body-file svar.txt; exit 1; fi
+          git add side/*-indretninger.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Indretning: sag $NR, $MAERKE"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            gh workflow run side.yml --ref main
+          fi
+          gh issue comment "$NR" --body-file svar.txt
+          gh issue close "$NR"

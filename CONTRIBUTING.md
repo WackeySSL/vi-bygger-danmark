@@ -12,6 +12,15 @@ Husenes omrids kommer fra staten (GeoDanmark). Mangler der et hus, så skriv det
 
 Ret kun det, du selv ved eller har set. Skriv ikke af fra andre kort.
 
+## Del en indretning
+Vælg et hus, tryk **Plantegning**, og tegn. Med **Del med alle** bliver tegningen sendt hertil som en sag. Det kræver en gratis konto på GitHub. Del kun dit eget hjem, eller et hus du har fået lov til at vise.
+
+Den, der styrer projektet, ser sagen igennem: Er der navne på mennesker, alarmer eller værdier på tegningen, og virker det rigtigt, at afsenderen må dele den? Derefter sættes et mærke på sagen:
+- `godkendt`: tegningen kommer på kortet efter et par minutter, og sagen bliver lukket
+- `fjern`: tegningen bliver taget af kortet igen
+
+Vil du have en indretning af dit hjem fjernet, så skriv det i en sag.
+
 ## Meld en fejl
 Opret en sag under **Issues**. Skriv, hvor på kortet det er, og sæt gerne et billede ind.
 
@@ -45,6 +54,9 @@ python data/hent.py <by>
 ```bash
 python data/byg.py <by>
 ```
+```bash
+python data/adresser.py <by>
+```
 3. Start siden som beskrevet i [README.md](README.md), og åbn `http://127.0.0.1:8787/?by=<by>`
 
 For Horsens henter scriptet omkring 65 MB. Hent ikke den samme by igen og igen: OpenStreetMaps server drives af frivillige.
@@ -56,7 +68,8 @@ Målte huse ligger i `data/huse/`. Er et tag forkert, kan du rette det dér. [DA
 Kendte bygninger kan rettes under `huse` i byens fil: højde, tag og farver. `Fængslet` i Horsens er et eksempel.
 
 ## Det går ikke
-- Private oplysninger: hvem der bor hvor, nummerplader, alarmer, kameraer eller indretning af folks hjem
+- Private oplysninger: hvem der bor hvor, nummerplader, alarmer og kameraer
+- Indretning af et hjem, medmindre den, der deler den, bor der eller har fået lov
 - Rigtige firmaers logoer og bilmærkers navne eller kendetegn
 - Data fra kort, der ikke er frie. Det gælder også Google Maps og Street View (se [DATA.md](DATA.md))
 

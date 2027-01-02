@@ -5,6 +5,7 @@ Koden er under MIT-licensen (se `LICENSE`). Kortdata har deres egne vilkår, og 
 | Hvad | Kilde | Vilkår |
 |---|---|---|
 | Veje, søer, områder, navne og husenes brug | OpenStreetMaps bidragydere | [ODbL](https://opendatacommons.org/licenses/odbl/). Data, der er lavet ud fra OpenStreetMap, skal deles under samme licens. Det gælder også `side/horsens.json`. |
+| Adresser: vej, nummer, postnummer og by | OpenStreetMaps bidragydere, som har dem fra Danmarks Adresseregister | [ODbL](https://opendatacommons.org/licenses/odbl/). Det gælder også `side/horsens-adresser.json`. Der er ingen navne på mennesker i filen |
 | Terræn | Danmarks Højdemodel, Klimadatastyrelsen, via Mapterhorn | Kilden skal nævnes |
 | Trækroner | Meta og World Resources Institute | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Husenes omrids og vejenes kanter | GeoDanmark, via [Dataforsyningen](https://dataforsyningen.dk) | [CC BY 4.0](https://www.geodanmark.dk/brugeradgang/vilkaar-for-data-anvendelse/). Nævnes som "@geodanmark" |
@@ -113,6 +114,12 @@ Kantsten, fortovets slags og striber ligger i fire filer ved siden af, som laves
 **Det er ikke sikkert:** fortovets slags er et skøn ud fra farven. Striber, der ikke kan genkendes (pile, symboler og spærreflader), tegnes, som de er målt på fotoet.
 
 `fint_terraen` i byens fil giver områder, hvor terrænet har et punkt for hver 1,5 meter i stedet for hver 12,5 meter. Det henter `hent.py` selv.
+
+## Adresser
+```
+python data/adresser.py horsens
+```
+Scriptet henter adresserne fra OpenStreetMap, og siden henter dem først, når man trykker på et hus. BBR, Skråfoto og byggesager vises ikke på siden. De åbner hos myndigheden selv, for BBR kræver en nøgle, Skråfoto en konto og byggesager MitID.
 
 ## Skel
 ```
