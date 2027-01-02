@@ -43,6 +43,24 @@ export function grund(streger, x, y) {
   return null;
 }
 
+// Streger i et skel, der går ud og samme vej tilbage, tages væk
+const udenBlinde = r => { const l = r.filter((q, i) => afst(q, r[(i + 1) % r.length]) > .005); for (let i = 0; i < l.length && l.length > 3;) { const n = l.length; if (afst(l[i], l[(i + 2) % n]) < .03) { const a = (i + 1) % n, b = (i + 2) % n; l.splice(Math.max(a, b), 1); l.splice(Math.min(a, b), 1); i = Math.max(0, i - 3); } else i++; } return l; };
+// Den del af et hus, der ligger på grunden. Giver en liste, for et skel kan dele huset i flere stykker.
+export function påGrund(p, ring) {
+  const mod = q => fortegn(q) < 0 ? [...q].reverse() : [...q], A = mod(p).filter((q, i, l) => afst(q, l[(i + 1) % l.length]) > .001), R = mod(udenBlinde(ring)).map(([x, y], i) => [x + 1.3e-4 * Math.sin(i * 7.1 + 1), y + 1.3e-4 * Math.cos(i * 3.7 + 2)]), a = A.map(q => [[0, q]]), b = R.map(q => [[0, q]]); // skellet rykkes en brøkdel af en millimeter, så to streger aldrig ligger præcis oven i hinanden
+  A.forEach((q, i) => { const w = A[(i + 1) % A.length]; R.forEach((c, j) => { const d = R[(j + 1) % R.length], n = (w[0] - q[0]) * (d[1] - c[1]) - (w[1] - q[1]) * (d[0] - c[0]); if (Math.abs(n) < 1e-12) return; const t = ((c[0] - q[0]) * (d[1] - c[1]) - (c[1] - q[1]) * (d[0] - c[0])) / n, u = ((c[0] - q[0]) * (w[1] - q[1]) - (c[1] - q[1]) * (w[0] - q[0])) / n; if (t > 0 && t < 1 && u > 0 && u < 1) { const x = [q[0] + t * (w[0] - q[0]), q[1] + t * (w[1] - q[1])]; a[i].push([t, x]); b[j].push([u, x]); } }); });
+  const næste = new Map(), læg = (P, k, Q) => { const l = k.flatMap(s => s.sort((v, w) => v[0] - w[0]).map(v => v[1])); l.forEach((q, i) => { const w = l[(i + 1) % l.length]; if (inde(Q, (q[0] + w[0]) / 2, (q[1] + w[1]) / 2)) næste.set(q, w); }); }; læg(A, a, R); læg(R, b, A);
+  const ud = []; while (næste.size) { const s = næste.keys().next().value, r = []; let q = s; while (næste.has(q)) { r.push(q); const w = næste.get(q); næste.delete(q); q = w; } if (q === s && r.length > 2 && fortegn(r) > .05) ud.push(r); } return ud;
+}
+// Deler trekanter dér, hvor de krydser skellet. Giver det, der ligger på grunden, og det, der ligger udenfor.
+export function delVedSkel(lister, ringe) {
+  const navne = Object.keys(lister), tom = () => Object.fromEntries(navne.map(k => [k, []])), ind = tom(), ud = tom(), R = ringe.map(udenBlinde), kanter = R.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])), n = lister.position[0].length / 9;
+  for (let i = 0; i < n; i++) { let stk = [Object.fromEntries(navne.map(k => { const [v, m] = lister[k]; return [k, [Array.from(v.slice(3 * i * m, 3 * (i + 1) * m)), m]]; }))]; const P = stk[0].position[0], x0 = Math.min(P[0], P[3], P[6]), x1 = Math.max(P[0], P[3], P[6]), y0 = -Math.max(P[2], P[5], P[8]), y1 = -Math.min(P[2], P[5], P[8]);
+    for (const [a, b] of kanter) { if (Math.max(a[0], b[0]) < x0 || Math.min(a[0], b[0]) > x1 || Math.max(a[1], b[1]) < y0 || Math.min(a[1], b[1]) > y1) continue; const L = afst(a, b), e = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], d = a[0] * e[0] + a[1] * e[1]; stk = stk.flatMap(q => [skær(q, e[0], e[1], d), skær(q, -e[0], -e[1], -d)].filter(r => r.position.length).map(r => Object.fromEntries(navne.map(k => [k, [r[k], q[k][1]]])))); }
+    for (const q of stk) { const p = q.position[0]; for (let t = 0; t < p.length / 9; t++) { const x = (p[9 * t] + p[9 * t + 3] + p[9 * t + 6]) / 3, y = -(p[9 * t + 2] + p[9 * t + 5] + p[9 * t + 8]) / 3, til = R.some(r => inde(r, x, y)) ? ind : ud; for (const k of navne) { const m = 3 * q[k][1]; for (let c = t * m; c < (t + 1) * m; c++) til[k].push(q[k][0][c]); } } } }
+  return {ind, ud};
+}
+
 // Skærer trekanter med en lodret flade. nx, ny er retningen, der bliver stående, og d er fladens sted: øst*nx + nord*ny >= d beholdes.
 // lister: {navn: [tal, antal pr. hjørne]} med position som [øst, højde, -nord]. Giver de samme lister efter snittet og snittets streger.
 export function skær(lister, nx, ny, d, nz = 0) { // med nz kan fladen også ligge ned
@@ -58,9 +76,9 @@ export function skær(lister, nx, ny, d, nz = 0) { // med nz kan fladen også li
 export function udenSkillevægge(lister, dele) {
   const navne = Object.keys(lister), ud = Object.fromEntries(navne.map(k => [k, []])), N = lister.normal[0], ent = N instanceof Int8Array ? 127 : 1, boks = dele.map(({p}) => [Math.min(...p.map(q => q[0])) - .2, Math.max(...p.map(q => q[0])) + .2, Math.min(...p.map(q => q[1])) - .2, Math.max(...p.map(q => q[1])) + .2]), antal = lister.position[0].length / 9;
   for (let i = 0; i < antal; i++) { const t = Object.fromEntries(navne.map(k => { const [v, n] = lister[k]; return [k, [Array.from(v.subarray ? v.subarray(3 * i * n, 3 * (i + 1) * n) : v.slice(3 * i * n, 3 * (i + 1) * n)), n]]; })), nx = N[9 * i] / ent, ny = -N[9 * i + 2] / ent; let stk = [t];
-    if (Math.abs(N[9 * i + 1] / ent) < .3) { const P = t.position[0], x0 = Math.min(P[0], P[3], P[6]), x1 = Math.max(P[0], P[3], P[6]), y0 = -Math.max(P[2], P[5], P[8]), y1 = -Math.min(P[2], P[5], P[8]);
+    const lod = Math.abs(N[9 * i + 1] / ent) < .3; { const P = t.position[0], x0 = Math.min(P[0], P[3], P[6]), x1 = Math.max(P[0], P[3], P[6]), y0 = -Math.max(P[2], P[5], P[8]), y1 = -Math.min(P[2], P[5], P[8]);
       dele.forEach((D, j) => { const b = boks[j]; if (x1 < b[0] || x0 > b[1] || y1 < b[2] || y0 > b[3]) return; const del = (a, e, d, z) => { stk = stk.flatMap(q => [skær(q, a, e, d, z), skær(q, -a, -e, -d, -z)].filter(r => r.position.length).map(r => Object.fromEntries(navne.map(k => [k, [r[k], q[k][1]]])))); }; // (hver del af væggen prøves for sig)
-        D.p.forEach((a, k) => { const c = D.p[(k + 1) % D.p.length], L = afst(a, c) || 1, e = [(c[1] - a[1]) / L, -(c[0] - a[0]) / L]; if (Math.abs(e[0] * nx + e[1] * ny) < .97) del(e[0], e[1], a[0] * e[0] + a[1] * e[1], 0); }); del(0, 0, D.z, 1);
+        D.p.forEach((a, k) => { const c = D.p[(k + 1) % D.p.length], L = afst(a, c) || 1, e = [(c[1] - a[1]) / L, -(c[0] - a[0]) / L]; if (!lod || Math.abs(e[0] * nx + e[1] * ny) < .97) del(e[0], e[1], a[0] * e[0] + a[1] * e[1], 0); }); if (!lod) { stk = stk.filter(q => { const p = q.position[0], n = p.length / 3; let x = 0, y = 0, h = 0; for (let k = 0; k < n; k++) { x += p[3 * k] / n; h += p[3 * k + 1] / n; y -= p[3 * k + 2] / n; } return !(inde(D.p, x, y) && tilKant(D.p, [x, y]) > .03 && h < D.tag(x, y) - .15); }); return; } del(0, 0, D.z, 1); // et lavt tag, der fortsætter inde under et højere, findes heller ikke
         stk = stk.filter(q => { const p = q.position[0], n = p.length / 3; let x = 0, y = 0, h = 0; for (let k = 0; k < n; k++) { x += p[3 * k] / n; h += p[3 * k + 1] / n; y -= p[3 * k + 2] / n; } x += nx * .12; y += ny * .12; return !(inde(D.p, x, y) && h < (h < D.z ? D.z : D.tag(x, y))); }); }); }
     for (const q of stk) for (const k of navne) for (const v of q[k][0]) ud[k].push(v); }
   return ud;
