@@ -179,15 +179,15 @@ Kør trinene i denne rækkefølge, når husene er målt og læst. Alle tal finde
 
 Fundene er forslag, ikke svar. I Stensballe gav 175 store bygninger ni hjørner, og kun tre af dem så rigtige ud på fotoet. Se arkene i `data/raa/<by>/udhaeng/`, og skriv de rigtige i `data/udhaeng/<område>.json`: `{"g1038010184_0":[[39.5,42.8,0,2.6,3.15]]}`. Tallene er fra og til langs side 0, fra og til ind over huset, og højden op til underkanten af taget, alt i meter. Det virker kun på dele med fire hjørner. Et mørkt felt under en lys kant ved et hjørne er tit en åbning og ikke et vindue: se efter, om gulvet udenfor fortsætter ind under taget.
 
-## 4f. Lad scriptet læse de store bygninger først
-En boligblok har hundrede vinduer eller flere. Her er scriptet hurtigere end øjet:
+## 4f. Lad scriptet læse husene først
+Det gælder både små huse og store bygninger. Scriptet laver en kladde, og du retter den:
 
-1. `python data/laes.py <by> <område> <huse> --noegle <fil>` finder vinduer og døre på skråfotoet og tegner dem på billeder i `data/raa/<by>/laes/`. Lyseblå er vinduer, gul er glasdøre, lilla er døre. Det sorte billede under viser, hvor væggen skiller sig ud fra sin egen farve.
+1. `python data/laes.py <by> <område> <huse> --noegle <fil>` finder vinduer og døre på skråfotoet og tegner dem på billeder i `data/raa/<by>/laes/`. Lyseblå er vinduer, gul er glasdøre, lilla er døre. Det sorte billede under viser, hvor scriptet tror, der er en åbning: jo lysere, jo mere sikkert. Det tager cirka 2 sekunder pr. hus, når fotoene er hentet.
 2. Se hvert billede igennem. Ret det, der er forkert.
 3. `python data/laes.py <by> <område> kladde <fil.json> <huse>` skriver fundene som en læsning. Murens farve, materialet og taget står som `?`, for dem kan scriptet ikke se. Læs dem på arket.
 4. Gem den i `data/detaljer/<område>/`, og kør `data/tjek.py`.
 
-Målt på 27 store bygninger, som scriptet ikke har lært af: det finder 58 % af åbningerne, og 77 % af det, det finder, er rigtigt. På rene facader i sol finder det næsten alt. På små huse finder det kun omkring halvdelen: dem læser du hurtigere på arket. Det tager typisk fejl her:
+Målt på 27 store bygninger, som scriptet ikke har lært af: det finder 66 % af åbningerne, og 84 % af det, det finder, er rigtigt. Målt på 200 små huse, det aldrig har set: 72 % og 73 %. Det er målt mod huse, der er læst med øjet, og den læsning har også fejl: af 40 tilfældige "forkerte" fund på små huse var omkring 15 rigtige vinduer og døre, der manglede i læsningen. På rene facader i sol finder det næsten alt. Det tager typisk fejl her:
 - baldakiner over indgange, trin, bede og havemøbler bliver til vinduer
 - svalegange og trappetårne foran væggen
 - hvide vinduer på en lys væg og vægge, der kun ses på to fotos
@@ -197,7 +197,9 @@ Murens farve måles i forvejen af `mure.py`. Er en mur læst som rød, gul eller
 
 Har byggeriet en rytme, så skriv den i stedet for at rette vindue for vindue: samme vindue i de samme afstande på hver etage.
 
-Modellen ligger i `data/laes_model.json`. `data/laes_laer.py` laver den om ud fra de huse, der allerede er læst. Gem altid nogle huse, den ikke lærer af, og mål på dem. Behold kun en ændring, hvis tallet bliver bedre.
+Se derfor hvert hus efter på billedet, tilføj det manglende, og slet det forkerte. På små huse er de typiske fejl desuden biler og døråbninger i et udhus, et vindue, der er trukket ned til jorden, og vinduer bag træer.
+
+Modellen ligger i `data/laes_model.json`. `data/laes_laer.py` laver den om i tre trin. Kommandoerne står øverst i filen. Gem altid nogle huse, den ikke lærer af, og mål på dem. Brug nye huse til den sidste måling. Behold kun en ændring, hvis tallet bliver bedre.
 
 ## 4g. Svalegange
 
