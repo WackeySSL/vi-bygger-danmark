@@ -20,6 +20,7 @@ Vil du bygge huse, så følg **[opskriften](data/OPSKRIFT.md)**. Den går trin f
 ## Hvor langt er vi?
 - [x] Horsens: 17 × 14 km med Torvet i midten, søgning, gåtur og kørsel
 - [x] Mål og tegn: afstand, areal, væg til væg, streger, flader, kasser og tekst. Det gemmes i browseren og kan gemmes som fil
+- [x] Tryk på et hus: adresse, grund, mål, snit og plantegning, og links til BBR, Skråfoto og kommunens byggesager
 - [x] Link fra et sted på kortet til OpenStreetMap, så man kan rette eller tilføje noget
 - [x] Alle huse i Horsens på statens opmålte omrids
 - [x] Skel for hele Horsens: vælg "Vis skel"
@@ -42,8 +43,9 @@ Vil du bygge huse, så følg **[opskriften](data/OPSKRIFT.md)**. Den går trin f
   - `by.js`: jord, veje, huse, vand, himmel og lys
   - `planter.js`: træer, buske og hække
   - `vaerktoej.js`: mål, tegn og skel
+  - `husvalg.js`: det valgte hus med adresse, snit, mål og plantegning. `husmaal.js`: regningen bag
   - `bil.js`: bilernes form og fysik. `folk.js`: mennesker. `lyd.js`: lyd
-  - `horsens.json`: byen, lavet af `data/byg.py`. `jord/`: jordens farver, hvor de er målt
+  - `horsens.json`: byen, lavet af `data/byg.py`. `horsens-adresser.json`: adresserne, lavet af `data/adresser.py`. `jord/`: jordens farver, hvor de er målt
   - `three.js`: tegnebiblioteket three.js r187
 - `data/byer/` beskriver byerne: midte, størrelse og særlige huse
 - `data/hent.py` henter rådata til en by, og `data/byg.py` laver byen ud fra dem. Rådata ligger i `data/raa/` og er ikke med i projektet
@@ -52,7 +54,7 @@ Vil du bygge huse, så følg **[opskriften](data/OPSKRIFT.md)**. Den går trin f
 - `data/bygninger.py`, `data/tage.py` og `data/huse.py` måler husenes tage på luftfotos. `data/former.py` deler et hus i hovedhus og fløje
 - `data/felt.py` måler et felt med `data/hoejder.py`, `data/haekke.py` og `data/maerker.py`, og `data/ark.py` laver ark af husene. Det sker efter [opskriften](data/OPSKRIFT.md), og `data/tjek.py` finder fejl. `data/foto.py`, `data/felter.py` og `data/detaljer.py` er fælles kode
 - `data/vejting.py` og `data/striber.py` måler vejenes heller, fortov og striber, og `data/vejflader.py` tegner dem med kantsten og efter vejreglerne. Det sker efter [opskriften for veje](data/VEJE.md). `data/vejtjek.py` og `data/vejlup.py` lægger resultatet oven på luftfotoet, så man kan se, om det passer
-- `proever/skud.mjs` tager billeder og kører prøver i Chrome
+- `proever/skud.mjs` tager billeder og kører prøver i Chrome. `proever/husmaal.mjs` prøver regningen på huse, og `proever/husvalg.mjs computer` (eller `telefon`) trykker på huse og prøver panel, snit og plantegning
 
 ## Licens
 Koden er under [MIT](LICENSE). Kortdata har egne vilkår, se [DATA.md](DATA.md).

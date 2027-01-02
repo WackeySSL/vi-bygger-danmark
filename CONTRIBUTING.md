@@ -45,6 +45,9 @@ python data/hent.py <by>
 ```bash
 python data/byg.py <by>
 ```
+```bash
+python data/adresser.py <by>
+```
 3. Start siden som beskrevet i [README.md](README.md), og åbn `http://127.0.0.1:8787/?by=<by>`
 
 For Horsens henter scriptet omkring 65 MB. Hent ikke den samme by igen og igen: OpenStreetMaps server drives af frivillige.
